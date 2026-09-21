@@ -1,0 +1,174 @@
+/*
+  Localizable.strings
+  CondoHub
+
+  Created by Vitor Spessoto on 09/09/26.
+*/
+
+// Common
+"OK" = "OK";
+"Cancel" = "Cancelar";
+"Save" = "Salvar";
+"Delete" = "Excluir";
+"Edit" = "Editar";
+"Done" = "Concluído";
+"Loading" = "Carregando...";
+"Error" = "Erro";
+"Success" = "Sucesso";
+"Retry" = "Tentar novamente";
+
+// Authentication
+"Welcome" = "Bem-vindo";
+"Sign In" = "Entrar";
+"Sign Up" = "Criar conta";
+"Sign Out" = "Sair";
+"Email" = "E-mail";
+"Password" = "Senha";
+"Confirm Password" = "Confirmar senha";
+"Forgot Password" = "Esqueci minha senha";
+"No Account" = "Não tem uma conta?";
+"Has Account" = "Já tem uma conta?";
+"Create Account" = "Criar conta";
+"Name" = "Nome";
+"Phone" = "Telefone";
+
+// Home
+"Home" = "Início";
+"Good Morning" = "Bom dia";
+"Good Afternoon" = "Boa tarde";
+"Good Evening" = "Boa noite";
+"Apartment" = "Apartamento";
+"Quick Actions" = "Ações rápidas";
+"Upcoming" = "Próximos";
+"Announcements" = "Anúncios";
+"Register Visitor" = "Registrar visitante";
+"Reserve Area" = "Reservar área";
+"Maintenance" = "Manutenção";
+"Delivery" = "Encomendas";
+"Payments" = "Pagamentos";
+"Concierge" = "Portaria";
+
+// Services
+"Services" = "Serviços";
+"Visitors" = "Visitantes";
+"Deliveries" = "Encomendas";
+"Maintenance Requests" = "Solicitações de manutenção";
+"Documents" = "Documentos";
+"Lost & Found" = "Achados e perdidos";
+"Complaints & Suggestions" = "Reclamações e sugestões";
+"Emergency Contacts" = "Contatos de emergência";
+"Rules & Regulations" = "Regras e regulamentos";
+
+// Visitors
+"Visitor Name" = "Nome do visitante";
+"Visitor Phone" = "Telefone do visitante";
+"Visit Date" = "Data da visita";
+"Arrival Time" = "Horário de chegada";
+"Departure Time" = "Horário de saída";
+"Visitor Type" = "Tipo de visitante";
+"Vehicle" = "Veículo";
+"Notes" = "Observações";
+"Access Code" = "Código de acesso";
+"Upcoming Visitors" = "Próximos visitantes";
+"Visitor History" = "Histórico de visitantes";
+"Cancel Visitor" = "Cancelar visitante";
+"Share Access" = "Compartilhar acesso";
+
+// Deliveries
+"Company" = "Empresa";
+"Tracking Number" = "Número de rastreio";
+"Received At" = "Recebido em";
+"Pickup At" = "Retirado em";
+"Mark as Picked Up" = "Marcar como retirado";
+"Ready for Pickup" = "Pronto para retirada";
+"Picked Up" = "Retirado";
+
+// Maintenance
+"Category" = "Categoria";
+"Title" = "Título";
+"Description" = "Descrição";
+"Priority" = "Prioridade";
+"Preferred Date" = "Data preferencial";
+"Photos" = "Fotos";
+"Staff Comment" = "Comentário da equipe";
+"Create Request" = "Criar solicitação";
+"Active Requests" = "Solicitações ativas";
+"Request History" = "Histórico de solicitações";
+
+// Payments
+"Outstanding Balance" = "Saldo devedor";
+"Due Date" = "Data de vencimento";
+"Payment Method" = "Método de pagamento";
+"Pay Now" = "Pagar agora";
+"Payment History" = "Histórico de pagamentos";
+"Invoice Details" = "Detalhes da fatura";
+"Reference Month" = "Mês de referência";
+"Paid" = "Pago";
+"Pending" = "Pendente";
+"Overdue" = "Atrasado";
+
+// Reservations
+"Reservations" = "Reservas";
+"Area" = "Área";
+"Date" = "Data";
+"Time" = "Horário";
+"Fee" = "Taxa";
+"Reservation Code" = "Código da reserva";
+"Cancel Reservation" = "Cancelar reserva";
+"Upcoming Reservations" = "Próximas reservas";
+"Available Areas" = "Áreas disponíveis";
+"Capacity" = "Capacidade";
+"Opening Hours" = "Horário de funcionamento";
+
+// Community
+"Community" = "Comunidade";
+"Community Board" = "Mural da comunidade";
+"Create Post" = "Criar post";
+"Report Post" = "Denunciar post";
+"For Sale" = "Venda";
+"Lost and Found" = "Achados e perdidos";
+"Recommendations" = "Recomendações";
+"General" = "Geral";
+
+// Profile
+"Profile" = "Perfil";
+"My Apartment" = "Meu apartamento";
+"Household" = "Moradores";
+"Vehicles" = "Veículos";
+"Settings" = "Configurações";
+"Notifications" = "Notificações";
+"Language" = "Idioma";
+"Appearance" = "Aparência";
+"Privacy" = "Privacidade";
+"Security" = "Segurança";
+"Face ID" = "Face ID";
+"Support" = "Suporte";
+"Help Center" = "Central de ajuda";
+"Contact Concierge" = "Contatar portaria";
+"Report Problem" = "Reportar problema";
+"Terms" = "Termos de uso";
+"Privacy Policy" = "Política de privacidade";
+
+// Emergency
+"Emergency" = "Emergência";
+"Call Concierge" = "Chamar portaria";
+"Call Security" = "Chamar segurança";
+"Call Fire Department" = "Bombeiros";
+"Call Police" = "Polícia";
+"Call Ambulance" = "Ambulância";
+
+// Messages
+"No Items" = "Nenhum item encontrado";
+"No Visitors" = "Você ainda não possui visitantes.";
+"No Deliveries" = "Você ainda não possui encomendas.";
+"No Maintenance" = "Você ainda não possui solicitações de manutenção.";
+"No Reservations" = "Você ainda não possui reservas.";
+"No Posts" = "Nenhum post no mural.";
+"No Documents" = "Nenhum documento encontrado.";
+
+// Errors
+"Generic Error" = "Ocorreu um erro. Tente novamente.";
+"Network Error" = "Erro de conexão. Verifique sua internet.";
+"Authentication Error" = "Erro de autenticação.";
+"Invalid Credentials" = "Credenciais inválidas.";
+"Email Already Exists" = "Este e-mail já está cadastrado.";

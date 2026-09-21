@@ -1,0 +1,90 @@
+//
+//  ReservationsViewModel.swift
+//  CondoHub
+//
+//  Created by Vitor Spessoto on 09/09/26.
+//
+
+import Foundation
+import SwiftUI
+import Combine
+
+/// ViewModel for reservations screen
+/// Follows Single Responsibility Principle: only handles reservation-related state and logic
+@MainActor
+class ReservationsViewModel: ReservationsViewModelProtocol {
+    // MARK: - Published Properties
+    @Published var isLoading = false
+    @Published var reservations: [Reservation] = []
+    @Published var selectedReservation: Reservation?
+    @Published var showingAddReservation = false
+    @Published var showingDeleteAlert = false
+    @Published var reservationToDelete: Reservation?
+    @Published var error: AppError?
+    
+    // MARK: - Dependencies
+    private let reservationRepository: ReservationRepositoryProtocol
+    private let reservationsUseCase: ReservationsUseCaseProtocol
+    
+    // MARK: - Initialization
+    init(
+        reservationRepository: ReservationRepositoryProtocol,
+        reservationsUseCase: ReservationsUseCaseProtocol
+    ) {
+        self.reservationRepository = reservationRepository
+        self.reservationsUseCase = reservationsUseCase
+    }
+    
+    // MARK: - Public Methods
+    func loadReservations() async {
+        isLoading = true
+        error = nil
+        
+        do {
+            reservations = try await reservationRepository.getReservations()
+        } catch {
+            self.error = .dataError("Não foi possível carregar as reservas")
+        }
+        
+        isLoading = false
+    }
+    
+    func getUpcomingReservations() -> [Reservation] {
+        return reservationsUseCase.getUpcomingReservations(from: reservations)
+    }
+    
+    func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
+        return reservationsUseCase.getAvailableTimeSlots(for: area, date: date)
+    }
+    
+    func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool {
+        return reservationsUseCase.isTimeSlotAvailable(for: area, date: date, time: time)
+    }
+    
+    func addReservation(_ reservation: Reservation) async {
+        do {
+            let added = try await reservationRepository.createReservation(reservation)
+            reservations.append(added)
+        } catch {
+            self.error = .dataError("Não foi possível criar a reserva")
+        }
+    }
+    
+    func cancelReservation(_ reservation: Reservation?) async {
+        guard let reservation = reservation else { return }
+        do {
+            try await reservationRepository.cancelReservation(id: reservation.id)
+            await loadReservations()
+        } catch {
+            self.error = .dataError("Não foi possível cancelar a reserva")
+        }
+    }
+    
+    func selectReservation(_ reservation: Reservation) {
+        selectedReservation = reservation
+    }
+    
+    func clearError() {
+        error = nil
+    }
+}

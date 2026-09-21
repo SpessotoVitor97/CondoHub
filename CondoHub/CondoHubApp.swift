@@ -10,23 +10,19 @@ import SwiftData
 
 @main
 struct CondoHubApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
+    let persistenceController = PersistenceController.shared
+    let dependencyContainer = DependencyContainer.shared
+    let authService: MockAuthService = {
+        // In production, this would be the real implementation
+        // For now, we use the mock implementation
+        return DependencyContainer.shared.authService as! MockAuthService
     }()
-
+    
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AppView()
+                .environment(\.modelContext, persistenceController.container.mainContext)
+                .environmentObject(authService)
         }
-        .modelContainer(sharedModelContainer)
     }
 }
