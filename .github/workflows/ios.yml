@@ -1,0 +1,45 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: Build and test on iOS Simulator
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and test
+        shell: bash
+        run: |
+          xcodebuild -version
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          if ! xcrun simctl list runtimes --json | jq -e --arg runtime "$runtime" \
+            '.runtimes | any(.identifier == $runtime and .isAvailable)' >/dev/null; then
+            xcodebuild -downloadPlatform iOS -buildVersion 26.5
+          fi
+          simulator="$(xcrun simctl create 'CondoHub CI' com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          mkdir -p "$RUNNER_TEMP/results"
+          xcodebuild test \
+            -project CondoHub.xcodeproj \
+            -scheme CondoHub \
+            -destination "platform=iOS Simulator,id=$simulator" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/results/CondoHub.xcresult"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CondoHub-xcresult
+          path: ${{ runner.temp }}/results/
