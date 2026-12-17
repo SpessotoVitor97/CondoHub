@@ -70,7 +70,63 @@ struct MainTabView: View {
                 }
                 .tag(Tab.profile)
         }
-        .tint(.brandBlue)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            tabBar
+        }
+        .tint(.brandPrimary)
+        .background(Color.background.ignoresSafeArea())
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(Tab.allCases, id: \.self) { tab in
+                let isSelected = selectedTab == tab
+
+                Button {
+                    selectedTab = tab
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: tab.iconName)
+                            .font(.system(size: 19, weight: isSelected ? .semibold : .regular))
+                            .symbolRenderingMode(.hierarchical)
+
+                        Text(tab.title)
+                            .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundColor(isSelected ? .brandPrimary : .secondaryText)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.brandPrimary.opacity(0.1))
+                        }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityValue(isSelected ? "Selecionado" : "")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .stroke(Color.border, lineWidth: 1)
+        }
+        .shadow(color: Color.text.opacity(0.1), radius: 14, x: 0, y: 5)
+        .padding(.horizontal, Spacing.page)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .background {
+            Color.background.opacity(0.98)
+                .ignoresSafeArea(edges: .bottom)
+        }
     }
 }
 

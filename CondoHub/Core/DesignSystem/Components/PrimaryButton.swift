@@ -15,7 +15,7 @@ struct PrimaryButton: View {
     
     var body: some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: Spacing.sm) {
                 if isLoading {
                     ProgressView()
                         .tint(.white)
@@ -23,20 +23,18 @@ struct PrimaryButton: View {
                 }
                 Text(title)
                     .font(.headline)
-                    .fontWeight(.semibold)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(isDisabled ? Color.gray.opacity(0.3) : Color.brandBlue)
-            .foregroundColor(.white)
-            .cornerRadius(CornerRadius.lg)
-            .shadow(color: isDisabled ? Color.clear : Color.brandBlue.opacity(0.3), radius: 8, x: 0, y: 4)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(isDisabled ? Color.tertiaryBackground : Color.brandPrimary, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+            .foregroundColor(isDisabled ? .secondaryText : .white)
+            .clipShape(RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+            .shadow(color: isDisabled ? .clear : Color.brandPrimary.opacity(0.18), radius: 12, x: 0, y: 6)
         }
         .disabled(isDisabled || isLoading)
-        .scaleEffect(isDisabled ? 0.98 : 1.0)
-        .animation(.easeInOut(duration: 0.2), value: isDisabled)
+        .buttonStyle(.plain)
+        .animation(AppAnimations.fast, value: isDisabled)
         .accessibilityLabel(title)
-        .accessibilityHint(isDisabled ? "Botão desabilitado" : "Toque para executar esta ação")
+        .accessibilityHint(isDisabled ? "Botão desabilitado" : "Toque para continuar")
     }
 }
 

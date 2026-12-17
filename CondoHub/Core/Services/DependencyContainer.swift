@@ -8,6 +8,8 @@
 import Foundation
 
 class DependencyContainer {
+    let demoSessionStore: DemoSessionStore
+
     // Repositories
     let userRepository: UserRepositoryProtocol
     let apartmentRepository: ApartmentRepositoryProtocol
@@ -20,11 +22,11 @@ class DependencyContainer {
     let documentRepository: DocumentRepositoryProtocol
     let notificationRepository: NotificationRepositoryProtocol
     let communityRepository: CommunityRepositoryProtocol
-    
+
     // Services
     let authService: MockAuthService
     let notificationService: NotificationServiceProtocol
-    
+
     // Use Cases
     let homeUseCase: HomeUseCaseProtocol
     let deliveriesUseCase: DeliveriesUseCaseProtocol
@@ -32,30 +34,28 @@ class DependencyContainer {
     let maintenanceUseCase: MaintenanceUseCaseProtocol
     let paymentsUseCase: PaymentsUseCaseProtocol
     let visitorsUseCase: VisitorsUseCaseProtocol
-    
-    // Navigation
-    let appCoordinator: AppCoordinator
-    
+
     // Home ViewModels
     let homeSummaryViewModel: HomeSummaryViewModel
     let homeDeliveriesViewModel: HomeDeliveriesViewModel
     let homeUpcomingViewModel: HomeUpcomingViewModel
     let homeAnnouncementsViewModel: HomeAnnouncementsViewModel
     let homeCoordinatorViewModel: HomeCoordinatorViewModel
-    
+
     init(
-        userRepository: UserRepositoryProtocol = MockUserRepository(),
-        apartmentRepository: ApartmentRepositoryProtocol = MockApartmentRepository(),
-        visitorRepository: VisitorRepositoryProtocol = MockVisitorRepository(),
-        deliveryRepository: DeliveryRepositoryProtocol = MockDeliveryRepository(),
-        maintenanceRepository: MaintenanceRepositoryProtocol = MockMaintenanceRepository(),
-        paymentRepository: PaymentRepositoryProtocol = MockPaymentRepository(),
-        reservationRepository: ReservationRepositoryProtocol = MockReservationRepository(),
-        announcementRepository: AnnouncementRepositoryProtocol = MockAnnouncementRepository(),
-        documentRepository: DocumentRepositoryProtocol = MockDocumentRepository(),
-        notificationRepository: NotificationRepositoryProtocol = MockNotificationRepository(),
-        communityRepository: CommunityRepositoryProtocol = MockCommunityRepository(),
-        authService: MockAuthService = MockAuthService(isAuthenticated: true),
+        demoSessionStore: DemoSessionStore = DemoSessionStore(),
+        userRepository: UserRepositoryProtocol? = nil,
+        apartmentRepository: ApartmentRepositoryProtocol? = nil,
+        visitorRepository: VisitorRepositoryProtocol? = nil,
+        deliveryRepository: DeliveryRepositoryProtocol? = nil,
+        maintenanceRepository: MaintenanceRepositoryProtocol? = nil,
+        paymentRepository: PaymentRepositoryProtocol? = nil,
+        reservationRepository: ReservationRepositoryProtocol? = nil,
+        announcementRepository: AnnouncementRepositoryProtocol? = nil,
+        documentRepository: DocumentRepositoryProtocol? = nil,
+        notificationRepository: NotificationRepositoryProtocol? = nil,
+        communityRepository: CommunityRepositoryProtocol? = nil,
+        authService: MockAuthService? = nil,
         notificationService: NotificationServiceProtocol = MockNotificationService(),
         homeUseCase: HomeUseCaseProtocol = HomeUseCase(),
         deliveriesUseCase: DeliveriesUseCaseProtocol = DeliveriesUseCase(),
@@ -64,18 +64,36 @@ class DependencyContainer {
         paymentsUseCase: PaymentsUseCaseProtocol = PaymentsUseCase(),
         visitorsUseCase: VisitorsUseCaseProtocol = VisitorsUseCase()
     ) {
-        self.userRepository = userRepository
-        self.apartmentRepository = apartmentRepository
-        self.visitorRepository = visitorRepository
-        self.deliveryRepository = deliveryRepository
-        self.maintenanceRepository = maintenanceRepository
-        self.paymentRepository = paymentRepository
-        self.reservationRepository = reservationRepository
-        self.announcementRepository = announcementRepository
-        self.documentRepository = documentRepository
-        self.notificationRepository = notificationRepository
-        self.communityRepository = communityRepository
-        self.authService = authService
+        let resolvedUserRepository = userRepository ?? MockUserRepository(demoSessionStore: demoSessionStore)
+        let resolvedApartmentRepository = apartmentRepository ?? MockApartmentRepository(demoSessionStore: demoSessionStore)
+        let resolvedVisitorRepository = visitorRepository ?? MockVisitorRepository(demoSessionStore: demoSessionStore)
+        let resolvedDeliveryRepository = deliveryRepository ?? MockDeliveryRepository(demoSessionStore: demoSessionStore)
+        let resolvedMaintenanceRepository = maintenanceRepository ?? MockMaintenanceRepository(demoSessionStore: demoSessionStore)
+        let resolvedPaymentRepository = paymentRepository ?? MockPaymentRepository(demoSessionStore: demoSessionStore)
+        let resolvedReservationRepository = reservationRepository ?? MockReservationRepository(demoSessionStore: demoSessionStore)
+        let resolvedAnnouncementRepository = announcementRepository ?? MockAnnouncementRepository()
+        let resolvedDocumentRepository = documentRepository ?? MockDocumentRepository()
+        let resolvedNotificationRepository = notificationRepository ?? MockNotificationRepository()
+        let resolvedCommunityRepository = communityRepository ?? MockCommunityRepository()
+        let resolvedAuthService = authService ?? MockAuthService(
+            userRepository: resolvedUserRepository,
+            isAuthenticated: true,
+            currentUser: demoSessionStore.currentUser
+        )
+
+        self.demoSessionStore = demoSessionStore
+        self.userRepository = resolvedUserRepository
+        self.apartmentRepository = resolvedApartmentRepository
+        self.visitorRepository = resolvedVisitorRepository
+        self.deliveryRepository = resolvedDeliveryRepository
+        self.maintenanceRepository = resolvedMaintenanceRepository
+        self.paymentRepository = resolvedPaymentRepository
+        self.reservationRepository = resolvedReservationRepository
+        self.announcementRepository = resolvedAnnouncementRepository
+        self.documentRepository = resolvedDocumentRepository
+        self.notificationRepository = resolvedNotificationRepository
+        self.communityRepository = resolvedCommunityRepository
+        self.authService = resolvedAuthService
         self.notificationService = notificationService
         self.homeUseCase = homeUseCase
         self.deliveriesUseCase = deliveriesUseCase
@@ -83,43 +101,42 @@ class DependencyContainer {
         self.maintenanceUseCase = maintenanceUseCase
         self.paymentsUseCase = paymentsUseCase
         self.visitorsUseCase = visitorsUseCase
-        self.appCoordinator = AppCoordinator()
-        
         // Create section ViewModels
         let summaryViewModel = HomeSummaryViewModel(
-            paymentRepository: paymentRepository,
-            maintenanceRepository: maintenanceRepository,
+            paymentRepository: resolvedPaymentRepository,
+            maintenanceRepository: resolvedMaintenanceRepository,
             homeUseCase: homeUseCase,
-            authService: authService
+            authService: resolvedAuthService,
+            apartmentRepository: resolvedApartmentRepository
         )
-        
+
         let deliveriesViewModel = HomeDeliveriesViewModel(
-            deliveryRepository: deliveryRepository,
+            deliveryRepository: resolvedDeliveryRepository,
             homeUseCase: homeUseCase
         )
-        
+
         let upcomingViewModel = HomeUpcomingViewModel(
-            visitorRepository: visitorRepository,
-            reservationRepository: reservationRepository,
-            maintenanceRepository: maintenanceRepository,
+            visitorRepository: resolvedVisitorRepository,
+            reservationRepository: resolvedReservationRepository,
+            maintenanceRepository: resolvedMaintenanceRepository,
             homeUseCase: homeUseCase
         )
-        
+
         let announcementsViewModel = HomeAnnouncementsViewModel(
-            announcementRepository: announcementRepository,
+            announcementRepository: resolvedAnnouncementRepository,
             homeUseCase: homeUseCase
         )
-        
+
         // Create coordinator ViewModel with section ViewModels
         let coordinatorViewModel = HomeCoordinatorViewModel(
             summaryViewModel: summaryViewModel,
             deliveriesViewModel: deliveriesViewModel,
             upcomingViewModel: upcomingViewModel,
             announcementsViewModel: announcementsViewModel,
-            notificationRepository: notificationRepository,
+            notificationRepository: resolvedNotificationRepository,
             homeUseCase: homeUseCase
         )
-        
+
         // Assign to protocol-typed properties
         self.homeSummaryViewModel = summaryViewModel
         self.homeDeliveriesViewModel = deliveriesViewModel
@@ -127,6 +144,12 @@ class DependencyContainer {
         self.homeAnnouncementsViewModel = announcementsViewModel
         self.homeCoordinatorViewModel = coordinatorViewModel
     }
-    
+
+    func resetDemoSession() {
+        demoSessionStore.reset()
+        (userRepository as? MockUserRepository)?.restoreDemoUser(demoSessionStore.currentUser)
+        authService.restoreDemoSession(user: demoSessionStore.currentUser)
+    }
+
     static let shared = DependencyContainer()
 }

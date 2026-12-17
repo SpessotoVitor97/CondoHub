@@ -19,5 +19,4 @@ protocol HomeDeliveriesViewModelProtocol: ObservableObject {
     
     // MARK: - Public Methods
     func loadDeliveries() async
-    func showDeliveryManagement()
 }

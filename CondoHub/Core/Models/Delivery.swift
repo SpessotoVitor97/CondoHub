@@ -19,9 +19,8 @@ struct DeliveryDTO: Codable {
     let trackingNumber: String
     let notes: String?
     
-    func toModel() -> Delivery {
-        let dateFormatter = ISO8601DateFormatter()
-        let deliveryDate = dateFormatter.date(from: self.deliveryDate) ?? Date()
+    func toModel() throws -> Delivery {
+        let deliveryDate = try DemoDateParser.parseRequired(self.deliveryDate)
         
         // Map status from JSON to enum
         let deliveryStatus: DeliveryStatus

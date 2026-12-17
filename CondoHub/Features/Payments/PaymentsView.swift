@@ -8,15 +8,18 @@
 import SwiftUI
 
 struct PaymentsView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: PaymentsViewModel
     @State private var selectedTab: PaymentTab = .pending
-    
+    private let showsCloseButton: Bool
+
     enum PaymentTab: String, CaseIterable {
         case pending = "Pendentes"
         case history = "Histórico"
     }
-    
-    init(viewModel: PaymentsViewModel? = nil) {
+
+    init(viewModel: PaymentsViewModel? = nil, showsCloseButton: Bool = false) {
+        self.showsCloseButton = showsCloseButton
         if let viewModel = viewModel {
             self._viewModel = StateObject(wrappedValue: viewModel)
         } else {
@@ -27,40 +30,59 @@ struct PaymentsView: View {
             ))
         }
     }
-    
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Balance card
                 balanceCard
-                
+
+                Text("Demonstração: nenhum pagamento será processado de verdade.")
+                    .font(.footnote)
+                    .foregroundColor(.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.top, Spacing.xs)
+
                 // Tab selector
-                Picker("Tab", selection: $selectedTab) {
-                    ForEach(PaymentTab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.md)
+                FilterTabs(
+                    title: "Pagamentos",
+                    options: PaymentTab.allCases,
+                    selection: $selectedTab,
+                    label: { $0.rawValue }
+                )
+                .padding(.horizontal, Spacing.page)
                 .padding(.top, Spacing.sm)
-                
+
                 // Content
                 Group {
                     if viewModel.isLoading {
                         LoadingView(message: "Carregando pagamentos...")
+                    } else if let error = viewModel.error {
+                        ErrorView(
+                            error: error,
+                            onRetry: {
+                                Task { await viewModel.loadPayments() }
+                            }
+                        )
                     } else if filteredPayments.isEmpty {
                         EmptyState(
                             imageName: "creditcard",
                             title: "Nenhum pagamento",
-                            message: selectedTab == .pending 
-                                ? "Você não tem pagamentos pendentes." 
+                            message: selectedTab == .pending
+                                ? "Você não tem pagamentos pendentes."
                                 : "Não há histórico de pagamentos."
                         )
                     } else {
                         List {
                             ForEach(filteredPayments, id: \.id) { payment in
-                                PaymentRow(payment: payment)
+                                Card(padding: 0) {
+                                    PaymentRow(payment: payment)
+                                }
                                     .contentShape(Rectangle())
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 5, leading: Spacing.page, bottom: 5, trailing: Spacing.page))
                                     .onTapGesture {
                                         viewModel.selectPayment(payment)
                                     }
@@ -69,7 +91,7 @@ struct PaymentsView: View {
                                             Button {
                                                 viewModel.selectPaymentForProcessing(payment)
                                             } label: {
-                                                Label("Pagar", systemImage: "creditcard")
+                                                Label("Simular pagamento", systemImage: "creditcard")
                                             }
                                             .tint(.brandGreen)
                                         }
@@ -77,11 +99,21 @@ struct PaymentsView: View {
                             }
                         }
                         .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.background)
                     }
                 }
             }
             .navigationTitle("Pagamentos")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Fechar") { dismiss() }
+                            .accessibilityIdentifier("feature.close")
+                    }
+                }
+            }
             .task {
                 await viewModel.loadPayments()
             }
@@ -94,15 +126,14 @@ struct PaymentsView: View {
             .sheet(isPresented: $viewModel.showingPaymentSheet) {
                 if let payment = viewModel.paymentToProcess {
                     PaymentMethodSheet(payment: payment) { method in
-                        Task {
-                            await viewModel.processPayment(payment, method: method)
-                        }
+                        await viewModel.processPayment(payment, method: method)
                     }
                 }
             }
         }
+        .appPageBackground()
     }
-    
+
     private var balanceCard: some View {
         Card {
             VStack(spacing: Spacing.md) {
@@ -111,29 +142,29 @@ struct PaymentsView: View {
                         Text("Saldo devedor")
                             .font(.caption)
                             .foregroundColor(.secondaryText)
-                        
+
                         Text(Formatter.shared.formatCurrency(viewModel.getOutstandingBalance()))
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(.text)
                     }
-                    
+
                     Spacer()
-                    
+
                     Image(systemName: "creditcard.fill")
                         .foregroundColor(.brandBlue)
                         .font(.title2)
                 }
-                
+
                 Divider()
-                
+
                 HStack(spacing: Spacing.lg) {
                     BalanceItem(
                         title: "Pendentes",
                         value: "\(viewModel.getPendingCount())",
                         color: .brandOrange
                     )
-                    
+
                     BalanceItem(
                         title: "Atrasados",
                         value: "\(viewModel.getOverdueCount())",
@@ -145,7 +176,7 @@ struct PaymentsView: View {
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.sm)
     }
-    
+
     private var filteredPayments: [Payment] {
         switch selectedTab {
         case .pending:
@@ -163,13 +194,13 @@ struct BalanceItem: View {
     let title: String
     let value: String
     let color: Color
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption)
                 .foregroundColor(.secondaryText)
-            
+
             Text(value)
                 .font(.headline)
                 .foregroundColor(color)
@@ -181,7 +212,7 @@ struct BalanceItem: View {
 // MARK: - Payment Row
 struct PaymentRow: View {
     let payment: Payment
-    
+
     var body: some View {
         HStack(spacing: Spacing.md) {
             // Icon
@@ -189,35 +220,35 @@ struct PaymentRow: View {
                 Circle()
                     .fill(statusColor.opacity(0.15))
                     .frame(width: 50, height: 50)
-                
+
                 Image(systemName: "creditcard.fill")
                     .foregroundColor(statusColor)
                     .font(.title3)
             }
-            
+
             // Info
             VStack(alignment: .leading, spacing: 4) {
                 Text(payment.referenceMonth)
                     .font(.headline)
                     .foregroundColor(.text)
-                
+
                 Text(Formatter.shared.formatCurrency(payment.amount))
                     .font(.caption)
                     .foregroundColor(.secondaryText)
-                
+
                 Text(Formatter.shared.formatDate(payment.dueDate))
                     .font(.caption)
                     .foregroundColor(.secondaryText)
             }
-            
+
             Spacer()
-            
+
             // Status
             StatusBadge(text: payment.status.displayName, color: statusBadgeColor)
         }
         .padding(.vertical, Spacing.sm)
     }
-    
+
     private var statusColor: Color {
         switch payment.status {
         case .pending: return Color(red: 1.0, green: 0.58, blue: 0.0)
@@ -226,7 +257,7 @@ struct PaymentRow: View {
         case .cancelled: return Color(red: 0.6, green: 0.6, blue: 0.6)
         }
     }
-    
+
     private var statusBadgeColor: StatusBadge.StatusColor {
         switch payment.status {
         case .pending: return .warning
@@ -241,7 +272,7 @@ struct PaymentRow: View {
 struct PaymentDetailView: View {
     let payment: Payment
     @Environment(\.dismiss) private var dismiss
-    
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -252,41 +283,41 @@ struct PaymentDetailView: View {
                             Circle()
                                 .fill(statusColor.opacity(0.15))
                                 .frame(width: 80, height: 80)
-                            
+
                             Image(systemName: "creditcard.fill")
                                 .foregroundColor(statusColor)
                                 .font(.largeTitle)
                         }
-                        
+
                         Text(payment.referenceMonth)
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(.text)
-                        
+
                         Text(Formatter.shared.formatCurrency(payment.amount))
                             .font(.title3)
                             .foregroundColor(.text)
-                        
+
                         StatusBadge(text: payment.status.displayName, color: statusBadgeColor)
                     }
-                    
+
                     Divider()
-                    
+
                     // Details
                     VStack(spacing: Spacing.md) {
                         DetailRow(label: "Referência", value: payment.referenceMonth)
                         DetailRow(label: "Valor", value: Formatter.shared.formatCurrency(payment.amount))
                         DetailRow(label: "Vencimento", value: Formatter.shared.formatDate(payment.dueDate))
-                        
+
                         if let paidDate = payment.paidDate {
                             DetailRow(label: "Pago em", value: Formatter.shared.formatDate(paidDate))
                         }
-                        
+
                         if let method = payment.paymentMethod {
                             DetailRow(label: "Método", value: method.displayName)
                         }
                     }
-                    
+
                     Spacer()
                 }
                 .padding(Spacing.md)
@@ -302,7 +333,7 @@ struct PaymentDetailView: View {
             }
         }
     }
-    
+
     private var statusColor: Color {
         switch payment.status {
         case .pending: return Color(red: 1.0, green: 0.58, blue: 0.0)
@@ -311,7 +342,7 @@ struct PaymentDetailView: View {
         case .cancelled: return Color(red: 0.6, green: 0.6, blue: 0.6)
         }
     }
-    
+
     private var statusBadgeColor: StatusBadge.StatusColor {
         switch payment.status {
         case .pending: return .warning
@@ -325,10 +356,11 @@ struct PaymentDetailView: View {
 // MARK: - Payment Method Sheet
 struct PaymentMethodSheet: View {
     let payment: Payment
-    let onMethodSelected: (PaymentMethod) -> Void
+    let onMethodSelected: (PaymentMethod) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var isProcessing = false
-    
+    @State private var showingConfirmation = false
+
     var body: some View {
         NavigationStack {
             VStack(spacing: Spacing.xl) {
@@ -337,50 +369,62 @@ struct PaymentMethodSheet: View {
                     Image(systemName: "creditcard.fill")
                         .font(.system(size: 64))
                         .foregroundColor(.brandBlue)
-                    
-                    Text("Pagar fatura")
+
+                    Text("Simular pagamento")
                         .font(.title2)
                         .fontWeight(.bold)
                         .foregroundColor(.text)
-                    
+
                     Text(Formatter.shared.formatCurrency(payment.amount))
                         .font(.title)
                         .fontWeight(.bold)
                         .foregroundColor(.brandBlue)
+
+                    Text("Nenhuma cobrança real será realizada.")
+                        .font(.footnote)
+                        .foregroundColor(.secondaryText)
+                        .multilineTextAlignment(.center)
                 }
-                
+
                 Divider()
-                
+
                 // Payment methods
                 VStack(spacing: Spacing.md) {
                     PaymentMethodButton(
                         icon: "qrcode",
                         title: "Pix",
-                        description: "Pagamento instantâneo",
+                        description: "Simulação de Pix",
                         color: .brandGreen
                     ) {
                         processPayment(.pix)
                     }
-                    
+                    .disabled(isProcessing)
+
                     PaymentMethodButton(
                         icon: "creditcard",
                         title: "Cartão de crédito",
-                        description: "Pague em até 12x",
+                        description: "Simulação de cartão",
                         color: .brandBlue
                     ) {
                         processPayment(.creditCard)
                     }
-                    
+                    .disabled(isProcessing)
+
                     PaymentMethodButton(
                         icon: "doc.text",
                         title: "Boleto",
-                        description: "Vencimento em 3 dias",
+                        description: "Simulação de boleto",
                         color: .brandOrange
                     ) {
                         processPayment(.bankSlip)
                     }
+                    .disabled(isProcessing)
                 }
-                
+
+                if isProcessing {
+                    ProgressView("Registrando simulação...")
+                }
+
                 Spacer()
             }
             .padding(Spacing.md)
@@ -393,16 +437,20 @@ struct PaymentMethodSheet: View {
                     }
                 }
             }
+            .alert("Pagamento simulado", isPresented: $showingConfirmation) {
+                Button("Concluir") { dismiss() }
+            } message: {
+                Text("O status foi atualizado apenas nesta demonstração. Nenhuma cobrança foi realizada.")
+            }
         }
     }
-    
+
     private func processPayment(_ method: PaymentMethod) {
         isProcessing = true
-        Task {
-            await MainActor.run {
-                onMethodSelected(method)
-                dismiss()
-            }
+        Task { @MainActor in
+            await onMethodSelected(method)
+            isProcessing = false
+            showingConfirmation = true
         }
     }
 }
@@ -414,7 +462,7 @@ struct PaymentMethodButton: View {
     let description: String
     let color: Color
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.md) {
@@ -422,24 +470,24 @@ struct PaymentMethodButton: View {
                     Circle()
                         .fill(color.opacity(0.15))
                         .frame(width: 50, height: 50)
-                    
+
                     Image(systemName: icon)
                         .foregroundColor(color)
                         .font(.title2)
                 }
-                
+
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.headline)
                         .foregroundColor(.text)
-                    
+
                     Text(description)
                         .font(.caption)
                         .foregroundColor(.secondaryText)
                 }
-                
+
                 Spacer()
-                
+
                 Image(systemName: "chevron.right")
                     .foregroundColor(.secondaryText)
             }

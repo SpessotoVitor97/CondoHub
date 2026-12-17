@@ -17,9 +17,14 @@ class MockAuthService: ObservableObject, AuthServiceProtocol {
     
     private let userRepository: UserRepositoryProtocol
     
-    init(userRepository: UserRepositoryProtocol = MockUserRepository(), isAuthenticated: Bool = false) {
+    init(
+        userRepository: UserRepositoryProtocol = MockUserRepository(),
+        isAuthenticated: Bool = false,
+        currentUser: User? = nil
+    ) {
         self.userRepository = userRepository
         self.isAuthenticated = isAuthenticated
+        self.currentUser = isAuthenticated ? (currentUser ?? MockDataFactory.createMockUser()) : nil
     }
     
     func signIn(email: String, password: String) async throws -> User {
@@ -40,6 +45,12 @@ class MockAuthService: ObservableObject, AuthServiceProtocol {
         try await userRepository.signOut()
         currentUser = nil
         isAuthenticated = false
+        storedPIN = nil
+    }
+
+    func restoreDemoSession(user: User) {
+        currentUser = user
+        isAuthenticated = true
         storedPIN = nil
     }
     

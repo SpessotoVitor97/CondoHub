@@ -17,41 +17,66 @@ protocol DeliveryRepositoryProtocol {
 
 class MockDeliveryRepository: DeliveryRepositoryProtocol {
     private let remoteDataSource: DeliveryRemoteDataSourceProtocol
+    private let demoSessionStore: DemoSessionStore?
     private var localDeliveries: [Delivery] = []
+    private var hasLoaded = false
     
-    init(remoteDataSource: DeliveryRemoteDataSourceProtocol = DeliveryRemoteDataSource()) {
+    init(
+        remoteDataSource: DeliveryRemoteDataSourceProtocol = DeliveryRemoteDataSource(),
+        demoSessionStore: DemoSessionStore? = nil
+    ) {
         self.remoteDataSource = remoteDataSource
+        self.demoSessionStore = demoSessionStore
     }
     
     func getDeliveries() async throws -> [Delivery] {
-        let remoteDeliveries = try await remoteDataSource.fetchDeliveries()
-        localDeliveries = remoteDeliveries
+        if let demoSessionStore {
+            return demoSessionStore.deliveries
+        }
+        if !hasLoaded {
+            localDeliveries = try await remoteDataSource.fetchDeliveries()
+            hasLoaded = true
+        }
         return localDeliveries
     }
     
     func getDelivery(id: UUID) async throws -> Delivery {
-        guard let delivery = localDeliveries.first(where: { $0.id == id }) else {
+        let deliveries = try await getDeliveries()
+        guard let delivery = deliveries.first(where: { $0.id == id }) else {
             throw NSError(domain: "DeliveryRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Delivery not found"])
         }
         return delivery
     }
     
     func createDelivery(_ delivery: Delivery) async throws -> Delivery {
-        localDeliveries.append(delivery)
+        _ = try await getDeliveries()
+        if let demoSessionStore {
+            demoSessionStore.deliveries.insert(delivery, at: 0)
+        } else {
+            localDeliveries.insert(delivery, at: 0)
+        }
         return delivery
     }
     
     func markAsPickedUp(id: UUID) async throws -> Delivery {
-        guard let index = localDeliveries.firstIndex(where: { $0.id == id }) else {
+        let deliveries = try await getDeliveries()
+        guard let index = deliveries.firstIndex(where: { $0.id == id }) else {
             throw NSError(domain: "DeliveryRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Delivery not found"])
         }
-        localDeliveries[index].status = .pickedUp
-        localDeliveries[index].pickupAt = Date()
-        return localDeliveries[index]
+        let delivery: Delivery
+        if let demoSessionStore {
+            delivery = demoSessionStore.deliveries[index]
+        } else {
+            delivery = localDeliveries[index]
+        }
+        delivery.status = .pickedUp
+        delivery.pickupAt = Date()
+        return delivery
     }
     
     func getRecentDeliveries() async throws -> [Delivery] {
+        let deliveries = try await getDeliveries()
         let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date())!
-        return localDeliveries.filter { $0.receivedAt >= weekAgo }
+        return deliveries.filter { $0.receivedAt >= weekAgo }
     }
 }

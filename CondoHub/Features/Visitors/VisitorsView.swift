@@ -8,15 +8,18 @@
 import SwiftUI
 
 struct VisitorsView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: VisitorsViewModel
     @State private var selectedTab: VisitorTab = .upcoming
-    
+    private let showsCloseButton: Bool
+
     enum VisitorTab: String, CaseIterable {
         case upcoming = "Próximos"
         case history = "Histórico"
     }
-    
-    init(viewModel: VisitorsViewModel? = nil) {
+
+    init(viewModel: VisitorsViewModel? = nil, showsCloseButton: Bool = false) {
+        self.showsCloseButton = showsCloseButton
         if let viewModel = viewModel {
             self._viewModel = StateObject(wrappedValue: viewModel)
         } else {
@@ -27,37 +30,49 @@ struct VisitorsView: View {
             ))
         }
     }
-    
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Tab selector
-                Picker("Tab", selection: $selectedTab) {
-                    ForEach(VisitorTab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.md)
+                FilterTabs(
+                    title: "Visitantes",
+                    options: VisitorTab.allCases,
+                    selection: $selectedTab,
+                    label: { $0.rawValue }
+                )
+                .padding(.horizontal, Spacing.page)
                 .padding(.top, Spacing.sm)
-                
+
                 // Content
                 Group {
                     if viewModel.isLoading {
                         LoadingView(message: "Carregando visitantes...")
+                    } else if let error = viewModel.error {
+                        ErrorView(
+                            error: error,
+                            onRetry: {
+                                Task { await viewModel.loadVisitors() }
+                            }
+                        )
                     } else if filteredVisitors.isEmpty {
                         EmptyState(
                             imageName: "person.2",
                             title: "Nenhum visitante",
-                            message: selectedTab == .upcoming 
-                                ? "Você não tem visitantes agendados." 
+                            message: selectedTab == .upcoming
+                                ? "Você não tem visitantes agendados."
                                 : "Não há histórico de visitantes."
                         )
                     } else {
                         List {
                             ForEach(filteredVisitors, id: \.id) { visitor in
-                                VisitorRow(visitor: visitor)
+                                Card(padding: 0) {
+                                    VisitorRow(visitor: visitor)
+                                }
                                     .contentShape(Rectangle())
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 5, leading: Spacing.page, bottom: 5, trailing: Spacing.page))
                                     .onTapGesture {
                                         viewModel.selectVisitor(visitor)
                                     }
@@ -74,18 +89,28 @@ struct VisitorsView: View {
                             }
                         }
                         .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.background)
                     }
                 }
             }
             .navigationTitle("Visitantes")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Fechar") { dismiss() }
+                            .accessibilityIdentifier("feature.close")
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         viewModel.showingAddVisitor = true
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityLabel("Adicionar visitante")
+                    .accessibilityIdentifier("visitors.add")
                 }
             }
             .task {
@@ -99,9 +124,7 @@ struct VisitorsView: View {
             }
             .sheet(isPresented: $viewModel.showingAddVisitor) {
                 AddVisitorView { newVisitor in
-                    Task {
-                        await viewModel.addVisitor(newVisitor)
-                    }
+                    await viewModel.addVisitor(newVisitor)
                 }
             }
             .alert("Cancelar visitante", isPresented: $viewModel.showingDeleteAlert) {
@@ -115,8 +138,9 @@ struct VisitorsView: View {
                 Text("Tem certeza que deseja cancelar este visitante?")
             }
         }
+        .appPageBackground()
     }
-    
+
     private var filteredVisitors: [Visitor] {
         let now = Date()
         switch selectedTab {
@@ -133,10 +157,10 @@ struct VisitorsView: View {
 // MARK: - Visitor Row
 struct VisitorRow: View {
     let visitor: Visitor
-    
+
     var body: some View {
         let visitorColor: Color = visitor.visitorType == .service ? Color(red: 1.0, green: 0.58, blue: 0.0) : Color(red: 0.0, green: 0.48, blue: 0.96)
-        
+
         HStack(spacing: Spacing.md) {
             // Avatar
             Circle()
@@ -147,30 +171,30 @@ struct VisitorRow: View {
                         .foregroundColor(visitorColor)
                         .font(.title3)
                 )
-            
+
             // Info
             VStack(alignment: .leading, spacing: 4) {
                 Text(visitor.name)
                     .font(.headline)
                     .foregroundColor(.text)
-                
+
                 Text(visitor.visitorType.displayName)
                     .font(.caption)
                     .foregroundColor(.secondaryText)
-                
+
                 Text(Formatter.shared.formatDateTime(visitor.arrivalDate))
                     .font(.caption)
                     .foregroundColor(.secondaryText)
             }
-            
+
             Spacer()
-            
+
             // Status
             StatusBadge(text: visitor.status.displayName, color: statusColor)
         }
         .padding(.vertical, Spacing.sm)
     }
-    
+
     private var statusColor: StatusBadge.StatusColor {
         switch visitor.status {
         case .pending: return .warning
@@ -186,7 +210,7 @@ struct VisitorDetailView: View {
     let visitor: Visitor
     @Environment(\.dismiss) private var dismiss
     @State private var isCopyingCode = false
-    
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -194,7 +218,7 @@ struct VisitorDetailView: View {
                     // Header
                     VStack(spacing: Spacing.md) {
                         let visitorColor: Color = visitor.visitorType == .service ? Color(red: 1.0, green: 0.58, blue: 0.0) : Color(red: 0.0, green: 0.48, blue: 0.96)
-                        
+
                         Circle()
                             .fill(visitorColor.opacity(0.15))
                             .frame(width: 80, height: 80)
@@ -203,30 +227,30 @@ struct VisitorDetailView: View {
                                     .foregroundColor(visitorColor)
                                     .font(.largeTitle)
                             )
-                        
+
                         Text(visitor.name)
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(.text)
-                        
+
                         StatusBadge(text: visitor.status.displayName, color: statusColor)
                     }
-                    
+
                     Divider()
-                    
+
                     // Access Code
                     Card {
                         VStack(spacing: Spacing.md) {
                             Text("Código de acesso")
                                 .font(.headline)
                                 .foregroundColor(.text)
-                            
+
                             Text(visitor.accessCode.isEmpty ? "Gerado na chegada" : visitor.accessCode)
                                 .font(.system(.title, design: .monospaced))
                                 .fontWeight(.bold)
                                 .foregroundColor(Color(red: 0.0, green: 0.48, blue: 0.96))
                                 .padding(.vertical, Spacing.md)
-                            
+
                             if !visitor.accessCode.isEmpty {
                                 Button {
                                     copyAccessCode()
@@ -241,23 +265,23 @@ struct VisitorDetailView: View {
                             }
                         }
                     }
-                    
+
                     // Details
                     VStack(spacing: Spacing.md) {
                         DetailRow(label: "Tipo", value: visitor.visitorType.displayName)
                         DetailRow(label: "Telefone", value: visitor.phone)
                         DetailRow(label: "Data de chegada", value: Formatter.shared.formatDateTime(visitor.arrivalDate))
                         DetailRow(label: "Data de expiração", value: Formatter.shared.formatDateTime(visitor.expirationDate))
-                        
+
                         if let vehicle = visitor.vehicle {
                             DetailRow(label: "Veículo", value: vehicle)
                         }
-                        
+
                         if let notes = visitor.notes {
                             DetailRow(label: "Observações", value: notes)
                         }
                     }
-                    
+
                     Spacer()
                 }
                 .padding(Spacing.md)
@@ -273,7 +297,7 @@ struct VisitorDetailView: View {
             }
         }
     }
-    
+
     private var statusColor: StatusBadge.StatusColor {
         switch visitor.status {
         case .pending: return .warning
@@ -282,7 +306,7 @@ struct VisitorDetailView: View {
         case .cancelled: return .neutral
         }
     }
-    
+
     private func copyAccessCode() {
         UIPasteboard.general.string = visitor.accessCode
         isCopyingCode = true
@@ -296,18 +320,18 @@ struct VisitorDetailView: View {
 struct DetailRow: View {
     let label: String
     let value: String
-    
+
     var body: some View {
         HStack {
             Text(label)
                 .font(.caption)
                 .foregroundColor(.secondaryText)
                 .frame(width: 100, alignment: .leading)
-            
+
             Text(value)
                 .font(.body)
                 .foregroundColor(.text)
-            
+
             Spacer()
         }
     }
@@ -318,103 +342,203 @@ struct AddVisitorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var phone = ""
-    @State private var arrivalDate = Date()
+    @State private var arrivalDate = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
     @State private var durationHours = 2
     @State private var vehicle = ""
     @State private var visitorType: VisitorType = .guest
     @State private var notes = ""
     @State private var isSaving = false
-    
-    let onSave: (Visitor) -> Void
-    
+    @State private var savedVisitor: Visitor?
+    @State private var saveError: String?
+    @State private var isCodeCopied = false
+
+    let onSave: (Visitor) async -> Visitor?
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Nome completo", text: $name)
-                    TextField("Telefone", text: $phone)
-                        .keyboardType(.phonePad)
-                } header: {
-                    Text("Informações básicas")
-                }
-                
-                Section {
-                    Picker("Tipo de visitante", selection: $visitorType) {
-                        ForEach(VisitorType.allCases, id: \.self) { type in
-                            Text(type.displayName).tag(type)
-                        }
-                    }
-                } header: {
-                    Text("Tipo")
-                }
-                
-                Section {
-                    DatePicker("Data de chegada", selection: $arrivalDate)
-                    
-                    Picker("Duração", selection: $durationHours) {
-                        ForEach([1, 2, 4, 8, 12, 24], id: \.self) { hours in
-                            Text("\(hours) hora\(hours > 1 ? "s" : "")").tag(hours)
-                        }
-                    }
-                } header: {
-                    Text("Horário")
-                }
-                
-                Section {
-                    TextField("Placa do veículo (opcional)", text: $vehicle)
-                        .autocapitalization(.allCharacters)
-                } header: {
-                    Text("Veículo")
-                }
-                
-                Section {
-                    TextField("Observações (opcional)", text: $notes, axis: .vertical)
-                        .lineLimit(3...6)
-                } header: {
-                    Text("Outros")
+            Group {
+                if let savedVisitor {
+                    visitorConfirmation(savedVisitor)
+                } else {
+                    visitorForm
                 }
             }
-            .navigationTitle("Novo visitante")
+            .navigationTitle(savedVisitor == nil ? "Novo visitante" : "Convite criado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancelar") {
-                        dismiss()
+                if savedVisitor == nil {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Cancelar") {
+                            dismiss()
+                        }
                     }
-                }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Salvar") {
-                        saveVisitor()
+
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("Salvar") {
+                            saveVisitor()
+                        }
+                        .disabled(!canSave)
+                        .accessibilityIdentifier("visitor.save")
                     }
-                    .disabled(name.isEmpty || phone.isEmpty || isSaving)
                 }
             }
         }
     }
-    
+
+    private var visitorForm: some View {
+        Form {
+            Section {
+                TextField("Nome completo", text: $name)
+                    .textContentType(.name)
+                    .accessibilityIdentifier("visitor.name")
+
+                TextField("Telefone", text: $phone)
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
+                    .accessibilityIdentifier("visitor.phone")
+            } header: {
+                Text("Informações básicas")
+            }
+
+            Section {
+                Picker("Tipo de visitante", selection: $visitorType) {
+                    ForEach(VisitorType.allCases, id: \.self) { type in
+                        Text(type.displayName).tag(type)
+                    }
+                }
+            } header: {
+                Text("Tipo")
+            }
+
+            Section {
+                DatePicker(
+                    "Data de chegada",
+                    selection: $arrivalDate,
+                    in: Date()...,
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+
+                Picker("Duração", selection: $durationHours) {
+                    ForEach([1, 2, 4, 8, 12, 24], id: \.self) { hours in
+                        Text("\(hours) hora\(hours > 1 ? "s" : "")").tag(hours)
+                    }
+                }
+            } header: {
+                Text("Horário")
+            }
+
+            Section {
+                TextField("Placa do veículo (opcional)", text: $vehicle)
+                    .autocapitalization(.allCharacters)
+            } header: {
+                Text("Veículo")
+            }
+
+            Section {
+                TextField("Observações (opcional)", text: $notes, axis: .vertical)
+                    .lineLimit(3...6)
+            } header: {
+                Text("Outros")
+            }
+
+            if let saveError {
+                Section {
+                    Text(saveError)
+                        .foregroundColor(.brandRed)
+                }
+            }
+        }
+    }
+
+    private func visitorConfirmation(_ visitor: Visitor) -> some View {
+        VStack(spacing: Spacing.lg) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 52))
+                .foregroundColor(.brandGreen)
+                .accessibilityHidden(true)
+
+            Text("Convite criado")
+                .font(.title2)
+                .fontWeight(.bold)
+
+            Text(visitor.name)
+                .font(.headline)
+                .foregroundColor(.secondaryText)
+
+            Card {
+                VStack(spacing: Spacing.md) {
+                    Text("Código demonstrativo")
+                        .font(.caption)
+                        .foregroundColor(.secondaryText)
+
+                    Text(visitor.accessCode)
+                        .font(.system(.largeTitle, design: .monospaced))
+                        .fontWeight(.bold)
+                        .accessibilityLabel("Código de demonstração \(visitor.accessCode)")
+                        .accessibilityIdentifier("visitor.accessCode")
+
+                    Button {
+                        UIPasteboard.general.string = visitor.accessCode
+                        isCodeCopied = true
+                    } label: {
+                        Label(
+                            isCodeCopied ? "Código copiado" : "Copiar código",
+                            systemImage: isCodeCopied ? "checkmark" : "doc.on.doc"
+                        )
+                    }
+                    .accessibilityHint("Copia o código demonstrativo para a área de transferência")
+
+                    ShareLink(item: visitor.accessCode) {
+                        Label("Compartilhar código", systemImage: "square.and.arrow.up")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            Text("Este código é apenas uma demonstração e não libera o acesso real ao condomínio.")
+                .font(.footnote)
+                .foregroundColor(.secondaryText)
+                .multilineTextAlignment(.center)
+
+            PrimaryButton(title: "Concluir", action: { dismiss() })
+                .accessibilityIdentifier("visitor.done")
+        }
+        .padding(Spacing.lg)
+    }
+
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        phone.filter { $0.isNumber }.count >= 10 &&
+        arrivalDate >= Date() &&
+        !isSaving
+    }
+
     private func saveVisitor() {
+        guard canSave else { return }
         isSaving = true
-        
+        saveError = nil
+
         let expirationDate = Calendar.current.date(byAdding: .hour, value: durationHours, to: arrivalDate) ?? arrivalDate
-        
+
         let visitor = Visitor(
-            name: name,
-            phone: phone,
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
             arrivalDate: arrivalDate,
             expirationDate: expirationDate,
-            vehicle: vehicle.isEmpty ? nil : vehicle,
+            vehicle: vehicle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : vehicle,
             accessCode: "",
             status: .pending,
             visitorType: visitorType,
-            notes: notes.isEmpty ? nil : notes
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes
         )
-        
-        Task {
-            await onSave(visitor)
-            await MainActor.run {
-                dismiss()
+
+        Task { @MainActor in
+            if let addedVisitor = await onSave(visitor) {
+                savedVisitor = addedVisitor
+            } else {
+                saveError = "Não foi possível criar o convite. Tente novamente."
             }
+            isSaving = false
         }
     }
 }
@@ -424,7 +548,7 @@ extension VisitorType {
     var iconName: String {
         switch self {
         case .guest: return "person.fill"
-        case .delivery: return "box.fill"
+        case .delivery: return "cube.box.fill"
         case .service: return "wrench.fill"
         case .family: return "heart.fill"
         }

@@ -23,6 +23,6 @@ class MaintenanceRemoteDataSource: MaintenanceRemoteDataSourceProtocol {
     
     func fetchMaintenanceRequests() async throws -> [MaintenanceRequest] {
         let dtos: [MaintenanceRequestDTO] = try await remoteDataSource.fetch(from: "maintenance")
-        return dtos.map { $0.toModel() }
+        return try dtos.map { try $0.toModel() }
     }
 }

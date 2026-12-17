@@ -61,6 +61,8 @@ struct ReservationsUseCaseTests {
         // Then
         #expect(!slots.isEmpty)
         #expect(slots.contains("19:00"))
+        #expect(slots.first == "09:00")
+        #expect(slots.last == "22:30")
     }
     
     @Test func testIsTimeSlotAvailable() async throws {
@@ -74,6 +76,7 @@ struct ReservationsUseCaseTests {
         
         // Then
         #expect(isAvailable == true)
+        #expect(useCase.isTimeSlotAvailable(for: area, date: date, time: "08:00") == false)
     }
     
     @Test func testGetReservationStatusMessage() async throws {

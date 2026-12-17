@@ -65,16 +65,4 @@ class HomeUpcomingViewModel: HomeUpcomingViewModelProtocol {
             self.error = .dataError("Não foi possível carregar os próximos eventos")
         }
     }
-    
-    func showVisitorRegistration() {
-        // TODO: Navigate to visitor registration screen
-    }
-    
-    func showReservationCreation() {
-        // TODO: Navigate to reservation creation screen
-    }
-    
-    func showMaintenanceRequest() {
-        // TODO: Navigate to maintenance request screen
-    }
 }

@@ -62,6 +62,7 @@ struct CommunityView: View {
                 }
             }
         }
+        .appPageBackground()
     }
     
     private func loadPosts() async {

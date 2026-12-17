@@ -41,14 +41,21 @@ struct DocumentsView: View {
                     } else {
                         List {
                             ForEach(filteredDocuments, id: \.id) { document in
-                                DocumentRow(document: document)
+                                Card(padding: 0) {
+                                    DocumentRow(document: document)
+                                }
                                     .contentShape(Rectangle())
                                     .onTapGesture {
                                         selectedDocument = document
                                     }
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 5, leading: Spacing.page, bottom: 5, trailing: Spacing.page))
                             }
                         }
                         .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.background)
                     }
                 }
             }
@@ -64,6 +71,7 @@ struct DocumentsView: View {
                 DocumentDetailView(document: document)
             }
         }
+        .appPageBackground()
     }
     
     private var filteredDocuments: [Document] {

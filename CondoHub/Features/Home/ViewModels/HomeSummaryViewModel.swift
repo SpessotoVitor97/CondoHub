@@ -25,18 +25,21 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
     private let maintenanceRepository: MaintenanceRepositoryProtocol
     private let homeUseCase: HomeUseCaseProtocol
     private let authService: MockAuthService
+    private let apartmentRepository: ApartmentRepositoryProtocol?
     
     // MARK: - Initialization
     init(
         paymentRepository: PaymentRepositoryProtocol,
         maintenanceRepository: MaintenanceRepositoryProtocol,
         homeUseCase: HomeUseCaseProtocol,
-        authService: MockAuthService
+        authService: MockAuthService,
+        apartmentRepository: ApartmentRepositoryProtocol? = nil
     ) {
         self.paymentRepository = paymentRepository
         self.maintenanceRepository = maintenanceRepository
         self.homeUseCase = homeUseCase
         self.authService = authService
+        self.apartmentRepository = apartmentRepository
         
         updateGreeting()
     }
@@ -52,9 +55,13 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
             
             outstandingBalance = homeUseCase.getOutstandingBalance(from: payments)
             activeMaintenanceCount = homeUseCase.getActiveMaintenanceCount(from: maintenanceRequests)
-            
-            // TODO: Load apartment data through repository
-            userApartment = nil
+            updateGreeting()
+
+            if let user = authService.currentUser, let apartmentRepository {
+                userApartment = try? await apartmentRepository.getApartmentByUser(userId: user.id)
+            } else {
+                userApartment = nil
+            }
             
             error = nil
         } catch {
@@ -64,9 +71,5 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
     
     func updateGreeting() {
         greetingText = homeUseCase.getGreeting(for: authService.currentUser)
-    }
-    
-    func navigateToProfile() {
-        // TODO: Implement profile navigation
     }
 }

@@ -8,15 +8,18 @@
 import SwiftUI
 
 struct DeliveriesView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: DeliveriesViewModel
     @State private var selectedTab: DeliveryTab = .active
+    private let showsCloseButton: Bool
     
     enum DeliveryTab: String, CaseIterable {
         case active = "Ativas"
         case history = "Histórico"
     }
     
-    init(viewModel: DeliveriesViewModel? = nil) {
+    init(viewModel: DeliveriesViewModel? = nil, showsCloseButton: Bool = false) {
+        self.showsCloseButton = showsCloseButton
         if let viewModel = viewModel {
             self._viewModel = StateObject(wrappedValue: viewModel)
         } else {
@@ -32,22 +35,29 @@ struct DeliveriesView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Tab selector
-                Picker("Tab", selection: $selectedTab) {
-                    ForEach(DeliveryTab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.md)
+                FilterTabs(
+                    title: "Encomendas",
+                    options: DeliveryTab.allCases,
+                    selection: $selectedTab,
+                    label: { $0.rawValue }
+                )
+                .padding(.horizontal, Spacing.page)
                 .padding(.top, Spacing.sm)
                 
                 // Content
                 Group {
                     if viewModel.isLoading {
                         LoadingView(message: "Carregando encomendas...")
+                    } else if let error = viewModel.error {
+                        ErrorView(
+                            error: error,
+                            onRetry: {
+                                Task { await viewModel.loadDeliveries() }
+                            }
+                        )
                     } else if filteredDeliveries.isEmpty {
                         EmptyState(
-                            imageName: "box",
+                            imageName: "cube.box.fill",
                             title: "Nenhuma encomenda",
                             message: selectedTab == .active 
                                 ? "Você não tem encomendas ativas." 
@@ -56,8 +66,13 @@ struct DeliveriesView: View {
                     } else {
                         List {
                             ForEach(filteredDeliveries, id: \.id) { delivery in
-                                DeliveryRow(delivery: delivery)
+                                Card(padding: 0) {
+                                    DeliveryRow(delivery: delivery)
+                                }
                                     .contentShape(Rectangle())
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 5, leading: Spacing.page, bottom: 5, trailing: Spacing.page))
                                     .onTapGesture {
                                         viewModel.selectDelivery(delivery)
                                     }
@@ -76,11 +91,21 @@ struct DeliveriesView: View {
                             }
                         }
                         .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.background)
                     }
                 }
             }
             .navigationTitle("Encomendas")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Fechar") { dismiss() }
+                            .accessibilityIdentifier("feature.close")
+                    }
+                }
+            }
             .task {
                 await viewModel.loadDeliveries()
             }
@@ -91,6 +116,7 @@ struct DeliveriesView: View {
                 DeliveryDetailView(delivery: delivery)
             }
         }
+        .appPageBackground()
     }
     
     private var filteredDeliveries: [Delivery] {
@@ -117,7 +143,7 @@ struct DeliveryRow: View {
                     .fill(statusColor.opacity(0.15))
                     .frame(width: 50, height: 50)
                 
-                Image(systemName: "box.fill")
+                Image(systemName: "cube.box.fill")
                     .foregroundColor(statusColor)
                     .font(.title3)
             }
@@ -181,7 +207,7 @@ struct DeliveryDetailView: View {
                                 .fill(statusColor.opacity(0.15))
                                 .frame(width: 80, height: 80)
                             
-                            Image(systemName: "box.fill")
+                            Image(systemName: "cube.box.fill")
                                 .foregroundColor(statusColor)
                                 .font(.largeTitle)
                         }

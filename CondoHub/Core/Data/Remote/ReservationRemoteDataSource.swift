@@ -23,6 +23,6 @@ class ReservationRemoteDataSource: ReservationRemoteDataSourceProtocol {
     
     func fetchReservations() async throws -> [Reservation] {
         let dtos: [ReservationDTO] = try await remoteDataSource.fetch(from: "reservations")
-        return dtos.map { $0.toModel() }
+        return try dtos.map { try $0.toModel() }
     }
 }

@@ -14,4 +14,6 @@ struct Spacing {
     static let lg: CGFloat = 24
     static let xl: CGFloat = 32
     static let xxl: CGFloat = 48
+    static let page: CGFloat = 22
+    static let section: CGFloat = 30
 }

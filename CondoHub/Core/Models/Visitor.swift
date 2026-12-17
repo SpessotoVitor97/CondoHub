@@ -21,10 +21,9 @@ struct VisitorDTO: Codable {
     let visitorType: VisitorType
     let notes: String?
     
-    func toModel() -> Visitor {
-        let dateFormatter = ISO8601DateFormatter()
-        let arrivalDate = dateFormatter.date(from: self.arrivalDate) ?? Date()
-        let expirationDate = dateFormatter.date(from: self.expirationDate) ?? Date()
+    func toModel() throws -> Visitor {
+        let arrivalDate = try DemoDateParser.parseRequired(self.arrivalDate)
+        let expirationDate = try DemoDateParser.parseRequired(self.expirationDate)
         
         return Visitor(
             id: id,
