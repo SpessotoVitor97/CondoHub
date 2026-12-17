@@ -22,16 +22,17 @@ jobs:
       - name: Build and test
         run: |
           xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/results"
           xcodebuild test \
             -project CondoHub.xcodeproj \
             -scheme CondoHub \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
             -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/CondoHub.xcresult"
+            -resultBundlePath "$RUNNER_TEMP/results/CondoHub.xcresult"
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: CondoHub-xcresult
-          path: ${{ runner.temp }}/CondoHub.xcresult
+          path: ${{ runner.temp }}/results/
