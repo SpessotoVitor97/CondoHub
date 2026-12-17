@@ -11,7 +11,17 @@ struct AppView: View {
     @EnvironmentObject var authService: MockAuthService
     
     var body: some View {
-        MainTabView()
+        Group {
+            if authService.isAuthenticated {
+                MainTabView()
+                    .transition(.opacity)
+            } else {
+                AuthenticationView()
+                    .transition(.opacity)
+            }
+        }
+        .animation(AppAnimations.fade, value: authService.isAuthenticated)
+        .appPageBackground()
     }
 }
 

@@ -16,20 +16,17 @@ struct SecondaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .fontWeight(.semibold)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Color.secondaryBackground)
-                .foregroundColor(.brandBlue)
-                .cornerRadius(CornerRadius.lg)
-                .overlay(
-                    RoundedRectangle(cornerRadius: CornerRadius.lg)
-                        .stroke(Color.brandBlue.opacity(0.3), lineWidth: 2)
-                )
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+                .foregroundColor(.brandPrimary)
+                .overlay {
+                    RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous)
+                        .stroke(Color.border, lineWidth: 1)
+                }
         }
         .disabled(isDisabled)
-        .scaleEffect(isDisabled ? 0.98 : 1.0)
-        .animation(.easeInOut(duration: 0.2), value: isDisabled)
+        .buttonStyle(.plain)
+        .animation(AppAnimations.fast, value: isDisabled)
     }
 }
 

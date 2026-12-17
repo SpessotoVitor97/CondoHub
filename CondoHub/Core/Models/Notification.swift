@@ -50,7 +50,7 @@ enum NotificationType: String, Codable, CaseIterable {
     
     var iconName: String {
         switch self {
-        case .delivery: return "box"
+        case .delivery: return "cube.box.fill"
         case .maintenance: return "wrench"
         case .reservation: return "calendar"
         case .announcement: return "megaphone"

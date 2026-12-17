@@ -23,6 +23,6 @@ class DeliveryRemoteDataSource: DeliveryRemoteDataSourceProtocol {
     
     func fetchDeliveries() async throws -> [Delivery] {
         let dtos: [DeliveryDTO] = try await remoteDataSource.fetch(from: "deliveries")
-        return dtos.map { $0.toModel() }
+        return try dtos.map { try $0.toModel() }
     }
 }

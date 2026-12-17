@@ -19,20 +19,32 @@ protocol VisitorRepositoryProtocol {
 
 class MockVisitorRepository: VisitorRepositoryProtocol {
     private let remoteDataSource: VisitorRemoteDataSourceProtocol
+    private let demoSessionStore: DemoSessionStore?
     private var localVisitors: [Visitor] = []
+    private var hasLoaded = false
     
-    init(remoteDataSource: VisitorRemoteDataSourceProtocol = VisitorRemoteDataSource()) {
+    init(
+        remoteDataSource: VisitorRemoteDataSourceProtocol = VisitorRemoteDataSource(),
+        demoSessionStore: DemoSessionStore? = nil
+    ) {
         self.remoteDataSource = remoteDataSource
+        self.demoSessionStore = demoSessionStore
     }
     
     func getVisitors() async throws -> [Visitor] {
-        let remoteVisitors = try await remoteDataSource.fetchVisitors()
-        localVisitors = remoteVisitors
+        if let demoSessionStore {
+            return demoSessionStore.visitors
+        }
+        if !hasLoaded {
+            localVisitors = try await remoteDataSource.fetchVisitors()
+            hasLoaded = true
+        }
         return localVisitors
     }
     
     func getVisitor(id: UUID) async throws -> Visitor {
-        guard let visitor = localVisitors.first(where: { $0.id == id }) else {
+        let visitors = try await getVisitors()
+        guard let visitor = visitors.first(where: { $0.id == id }) else {
             throw NSError(domain: "VisitorRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Visitor not found"])
         }
         return visitor
@@ -40,33 +52,53 @@ class MockVisitorRepository: VisitorRepositoryProtocol {
     
     func createVisitor(_ visitor: Visitor) async throws -> Visitor {
         let newVisitor = visitor
-        localVisitors.append(newVisitor)
+        if newVisitor.accessCode.isEmpty {
+            newVisitor.accessCode = generateAccessCode()
+        }
+        _ = try await getVisitors()
+        if let demoSessionStore {
+            demoSessionStore.visitors.insert(newVisitor, at: 0)
+        } else {
+            localVisitors.insert(newVisitor, at: 0)
+        }
         return newVisitor
     }
     
     func updateVisitor(_ visitor: Visitor) async throws -> Visitor {
-        guard let index = localVisitors.firstIndex(where: { $0.id == visitor.id }) else {
+        let visitors = try await getVisitors()
+        guard let index = visitors.firstIndex(where: { $0.id == visitor.id }) else {
             throw NSError(domain: "VisitorRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Visitor not found"])
         }
-        localVisitors[index] = visitor
+        if let demoSessionStore {
+            demoSessionStore.visitors[index] = visitor
+        } else {
+            localVisitors[index] = visitor
+        }
         return visitor
     }
     
     func cancelVisitor(id: UUID) async throws {
-        guard let index = localVisitors.firstIndex(where: { $0.id == id }) else {
+        let visitors = try await getVisitors()
+        guard let index = visitors.firstIndex(where: { $0.id == id }) else {
             throw NSError(domain: "VisitorRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Visitor not found"])
         }
-        localVisitors[index].status = .cancelled
+        if let demoSessionStore {
+            demoSessionStore.visitors[index].status = .cancelled
+        } else {
+            localVisitors[index].status = .cancelled
+        }
     }
     
     func getUpcomingVisitors() async throws -> [Visitor] {
         let now = Date()
-        return localVisitors.filter { $0.arrivalDate >= now && $0.status != .cancelled }
+        let visitors = try await getVisitors()
+        return visitors.filter { $0.arrivalDate >= now && $0.status != .cancelled }
     }
     
     func getVisitorHistory() async throws -> [Visitor] {
         let now = Date()
-        return localVisitors.filter { $0.arrivalDate < now || $0.status == .cancelled }
+        let visitors = try await getVisitors()
+        return visitors.filter { $0.arrivalDate < now || $0.status == .cancelled }
     }
     
     private func generateAccessCode() -> String {

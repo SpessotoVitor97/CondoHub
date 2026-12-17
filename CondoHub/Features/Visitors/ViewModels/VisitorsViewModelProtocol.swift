@@ -24,7 +24,7 @@ protocol VisitorsViewModelProtocol: ObservableObject {
     func getUpcomingVisitors() -> [Visitor]
     func getActiveVisitors() -> [Visitor]
     func canAddNewVisitor() -> Bool
-    func addVisitor(_ visitor: Visitor) async
+    func addVisitor(_ visitor: Visitor) async -> Visitor?
     func cancelVisitor(_ visitor: Visitor?) async
     func selectVisitor(_ visitor: Visitor)
     func clearError()

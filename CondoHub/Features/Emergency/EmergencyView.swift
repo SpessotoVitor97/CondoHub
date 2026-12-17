@@ -104,6 +104,7 @@ struct EmergencyView: View {
                 Text("Deseja chamar \(action.displayName)?")
             }
         }
+        .appPageBackground()
     }
     
     private func handleEmergencyCall() {

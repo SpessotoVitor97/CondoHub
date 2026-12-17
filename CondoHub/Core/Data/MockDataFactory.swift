@@ -10,16 +10,19 @@ import Foundation
 /// Factory class responsible for generating mock data for testing and development
 /// Follows Single Responsibility Principle: only handles data generation
 class MockDataFactory {
+    static let demoUserID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    static let demoApartmentID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
     
     // MARK: - User Data
     static func createMockUser() -> User {
         return User(
+            id: demoUserID,
             name: "Vitor",
             email: "resident@condohub.app",
             phone: "+55 11 98765-4321",
             role: .resident,
             avatar: nil,
-            apartmentId: UUID(uuidString: "12345678-1234-1234-1234-123456789012"),
+            apartmentId: demoApartmentID,
             isFaceIDEnabled: false,
             pin: nil
         )
@@ -28,6 +31,7 @@ class MockDataFactory {
     // MARK: - Apartment Data
     static func createMockApartment() -> Apartment {
         return Apartment(
+            id: demoApartmentID,
             number: "1204",
             building: "Torre A",
             floor: 12,
@@ -37,8 +41,8 @@ class MockDataFactory {
     }
     
     // MARK: - Delivery Data
-    static func createMockDeliveries() -> [Delivery] {
-        let today = Date()
+    static func createMockDeliveries(now: Date = Date()) -> [Delivery] {
+        let today = now
         let thisMorning = Calendar.current.date(byAdding: .hour, value: -2, to: today)!
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
         
@@ -60,8 +64,8 @@ class MockDataFactory {
     }
     
     // MARK: - Visitor Data
-    static func createMockVisitors() -> [Visitor] {
-        let today = Date()
+    static func createMockVisitors(now: Date = Date()) -> [Visitor] {
+        let today = now
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
         let nextWeek = Calendar.current.date(byAdding: .day, value: 7, to: today)!
         
@@ -90,8 +94,8 @@ class MockDataFactory {
     }
     
     // MARK: - Maintenance Data
-    static func createMockMaintenanceRequests() -> [MaintenanceRequest] {
-        let today = Date()
+    static func createMockMaintenanceRequests(now: Date = Date()) -> [MaintenanceRequest] {
+        let today = now
         let lastWeek = Calendar.current.date(byAdding: .day, value: -7, to: today)!
         let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: today)!
         
@@ -121,41 +125,41 @@ class MockDataFactory {
     }
     
     // MARK: - Payment Data
-    static func createMockPayments() -> [Payment] {
-        let today = Date()
-        let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: today)!
-        let lastMonth = Calendar.current.date(byAdding: .month, value: -1, to: today)!
-        let twoMonthsAgo = Calendar.current.date(byAdding: .month, value: -2, to: today)!
-        let threeMonthsAgo = Calendar.current.date(byAdding: .month, value: -3, to: today)!
+    static func createMockPayments(now: Date = Date()) -> [Payment] {
+        let calendar = Calendar.current
+        let nextMonth = paymentDate(monthOffset: 1, from: now)
+        let lastMonth = paymentDate(monthOffset: -1, from: now)
+        let twoMonthsAgo = paymentDate(monthOffset: -2, from: now)
+        let threeMonthsAgo = paymentDate(monthOffset: -3, from: now)
         
         return [
             Payment(
-                referenceMonth: "Setembro 2026",
+                referenceMonth: paymentMonthLabel(for: nextMonth),
                 amount: 1248.50,
                 dueDate: nextMonth,
                 status: .pending
             ),
             Payment(
-                referenceMonth: "Agosto 2026",
+                referenceMonth: paymentMonthLabel(for: lastMonth),
                 amount: 1248.50,
                 dueDate: lastMonth,
-                paidDate: lastMonth,
+                paidDate: calendar.date(byAdding: .day, value: -5, to: lastMonth),
                 status: .paid,
                 paymentMethod: .pix
             ),
             Payment(
-                referenceMonth: "Julho 2026",
+                referenceMonth: paymentMonthLabel(for: twoMonthsAgo),
                 amount: 1248.50,
                 dueDate: twoMonthsAgo,
-                paidDate: twoMonthsAgo,
+                paidDate: calendar.date(byAdding: .day, value: -5, to: twoMonthsAgo),
                 status: .paid,
                 paymentMethod: .creditCard
             ),
             Payment(
-                referenceMonth: "Junho 2026",
+                referenceMonth: paymentMonthLabel(for: threeMonthsAgo),
                 amount: 1248.50,
                 dueDate: threeMonthsAgo,
-                paidDate: threeMonthsAgo,
+                paidDate: calendar.date(byAdding: .day, value: -5, to: threeMonthsAgo),
                 status: .paid,
                 paymentMethod: .bankSlip
             )
@@ -163,8 +167,8 @@ class MockDataFactory {
     }
     
     // MARK: - Announcement Data
-    static func createMockAnnouncements() -> [Announcement] {
-        let today = Date()
+    static func createMockAnnouncements(now: Date = Date()) -> [Announcement] {
+        let today = now
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
         let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: today)!
         let lastWeek = Calendar.current.date(byAdding: .day, value: -7, to: today)!
@@ -214,10 +218,13 @@ class MockDataFactory {
     }
     
     // MARK: - Reservation Data
-    static func createMockReservations() -> [Reservation] {
-        let today = Date()
-        let nextSaturday = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month, .day], from: today))!
-        let nextSaturdayDate = Calendar.current.date(byAdding: .day, value: 6 - (Calendar.current.component(.weekday, from: today) - 1), to: nextSaturday)!
+    static func createMockReservations(now: Date = Date()) -> [Reservation] {
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: now)
+        let weekday = calendar.component(.weekday, from: now)
+        let daysUntilSaturday = (7 - weekday + 7) % 7
+        let daysToSaturday = daysUntilSaturday == 0 ? 7 : daysUntilSaturday
+        let nextSaturdayDate = calendar.date(byAdding: .day, value: daysToSaturday, to: startOfToday)!
         
         return [
             Reservation(
@@ -226,10 +233,31 @@ class MockDataFactory {
                 startTime: "19:00",
                 endTime: "23:00",
                 status: .confirmed,
-                reservationCode: "RES20260914001",
+                reservationCode: reservationCode(for: nextSaturdayDate),
                 fee: 150.0
             )
         ]
+    }
+
+    private static func paymentDate(monthOffset: Int, from date: Date) -> Date {
+        let calendar = Calendar.current
+        let currentMonth = calendar.dateInterval(of: .month, for: date)!.start
+        let targetMonth = calendar.date(byAdding: .month, value: monthOffset, to: currentMonth)!
+        return calendar.date(byAdding: .day, value: 9, to: targetMonth)!
+    }
+
+    private static func paymentMonthLabel(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.dateFormat = "MMMM yyyy"
+        return formatter.string(from: date).capitalized(with: formatter.locale)
+    }
+
+    private static func reservationCode(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd"
+        return "RES\(formatter.string(from: date))001"
     }
     
     // MARK: - Notification Data

@@ -19,10 +19,9 @@ struct ReservationDTO: Codable {
     let residentName: String
     let notes: String?
     
-    func toModel() -> Reservation {
-        let dateFormatter = ISO8601DateFormatter()
-        let reservationDate = dateFormatter.date(from: self.reservationDate) ?? Date()
-        let endTimeDate = dateFormatter.date(from: self.endTime) ?? Date()
+    func toModel() throws -> Reservation {
+        let reservationDate = try DemoDateParser.parseRequired(self.reservationDate)
+        let endTimeDate = try DemoDateParser.parseRequired(self.endTime)
         
         // Map facility name to area
         let area: ReservationArea
@@ -54,15 +53,15 @@ struct ReservationDTO: Codable {
             reservationStatus = .pending
         }
         
-        let startTime = dateFormatter.string(from: reservationDate)
-        let endTime = dateFormatter.string(from: endTimeDate)
+        let startTime = DemoDateParser.timeString(from: reservationDate)
+        let endTime = DemoDateParser.timeString(from: endTimeDate)
         
         return Reservation(
             id: id,
             area: area,
             date: reservationDate,
-            startTime: String(startTime.prefix(5)),
-            endTime: String(endTime.prefix(5)),
+            startTime: startTime,
+            endTime: endTime,
             status: reservationStatus,
             reservationCode: "",
             fee: area.fee

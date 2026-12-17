@@ -84,7 +84,7 @@ class HomeUseCase: HomeUseCaseProtocol {
                 title: reservation.area.displayName,
                 subtitle: "Reserva",
                 date: reservation.date,
-                icon: "calendar.fill",
+                icon: "calendar",
                 color: .brandGreen
             ))
         }

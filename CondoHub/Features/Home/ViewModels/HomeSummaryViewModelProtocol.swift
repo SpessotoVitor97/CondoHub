@@ -22,5 +22,4 @@ protocol HomeSummaryViewModelProtocol: ObservableObject {
     // MARK: - Public Methods
     func loadSummaryData() async
     func updateGreeting()
-    func navigateToProfile()
 }

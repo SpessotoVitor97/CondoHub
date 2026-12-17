@@ -23,8 +23,6 @@ protocol HomeCoordinatorViewModelProtocol: ObservableObject {
     var showReservationSheet: Bool { get }
     var showMaintenanceSheet: Bool { get }
     var showDeliverySheet: Bool { get }
-    var showPaymentSheet: Bool { get }
-    var showConciergeSheet: Bool { get }
     var showNotificationSheet: Bool { get }
     
     // MARK: - Public Methods
@@ -33,8 +31,6 @@ protocol HomeCoordinatorViewModelProtocol: ObservableObject {
     func showReservationCreation()
     func showMaintenanceRequest()
     func showDeliveryManagement()
-    func showPaymentManagement()
-    func showConcierge()
     func showNotifications()
     func selectAnnouncement(_ announcement: Announcement)
     func clearError()

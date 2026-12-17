@@ -17,26 +17,54 @@ protocol ReservationsUseCaseProtocol {
 }
 
 class ReservationsUseCase: ReservationsUseCaseProtocol {
-    
+
     func getUpcomingReservations(from reservations: [Reservation]) -> [Reservation] {
         let now = Date()
         return reservations.filter { $0.date >= now }
             .sorted { $0.date < $1.date }
     }
-    
+
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
-        // TODO: Implement actual time slot logic based on area availability
-        let slots = [
-            "08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"
-        ]
-        return slots
+        guard let (opening, closing) = openingMinutes(for: area) else { return [] }
+
+        return stride(from: opening, to: closing, by: 30).map { minutes in
+            String(format: "%02d:%02d", minutes / 60, minutes % 60)
+        }
     }
-    
+
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool {
-        // TODO: Implement actual availability check
-        return true
+        guard let (opening, closing) = openingMinutes(for: area),
+              let timeMinutes = minutesSinceMidnight(time) else {
+            return false
+        }
+        return timeMinutes >= opening && timeMinutes < closing
     }
-    
+
+    private func openingMinutes(for area: ReservationArea) -> (Int, Int)? {
+        let values = area.openingHours
+            .split(separator: "-")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        guard values.count == 2,
+              let opening = minutesSinceMidnight(values[0]),
+              let closing = minutesSinceMidnight(values[1]),
+              opening < closing else {
+            return nil
+        }
+        return (opening, closing)
+    }
+
+    private func minutesSinceMidnight(_ value: String) -> Int? {
+        let components = value.split(separator: ":")
+        guard components.count == 2,
+              let hour = Int(components[0]),
+              let minute = Int(components[1]),
+              (0...23).contains(hour),
+              (0...59).contains(minute) else {
+            return nil
+        }
+        return hour * 60 + minute
+    }
+
     func getReservationStatusMessage(for reservation: Reservation) -> String {
         switch reservation.status {
         case .pending:

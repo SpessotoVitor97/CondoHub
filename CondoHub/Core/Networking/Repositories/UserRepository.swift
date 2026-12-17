@@ -19,10 +19,11 @@ protocol UserRepositoryProtocol {
 
 class MockUserRepository: UserRepositoryProtocol {
     private var currentUser: User?
+    private let demoSessionStore: DemoSessionStore?
     
-    init() {
-        // Initialize with demo user from MockDataFactory
-        self.currentUser = MockDataFactory.createMockUser()
+    init(demoSessionStore: DemoSessionStore? = nil) {
+        self.demoSessionStore = demoSessionStore
+        self.currentUser = demoSessionStore?.currentUser ?? MockDataFactory.createMockUser()
     }
     
     func getCurrentUser() async throws -> User {
@@ -35,7 +36,9 @@ class MockUserRepository: UserRepositoryProtocol {
     func signIn(email: String, password: String) async throws -> User {
         // Demo account check
         if email == "resident@condohub.app" && password == "Demo1234" {
-            return currentUser!
+            let user = demoSessionStore?.currentUser ?? currentUser ?? MockDataFactory.createMockUser()
+            currentUser = user
+            return user
         }
         
         throw NSError(domain: "UserRepository", code: 401, userInfo: [NSLocalizedDescriptionKey: "Invalid credentials"])
@@ -54,6 +57,10 @@ class MockUserRepository: UserRepositoryProtocol {
     
     func signOut() async throws {
         currentUser = nil
+    }
+
+    func restoreDemoUser(_ user: User) {
+        currentUser = user
     }
     
     func updateProfile(user: User) async throws -> User {

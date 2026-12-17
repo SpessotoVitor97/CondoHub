@@ -16,11 +16,11 @@ struct StatusBadge: View {
         
         var backgroundColor: Color {
             switch self {
-            case .success: return Color.brandGreen.opacity(0.15)
-            case .warning: return Color.brandOrange.opacity(0.15)
-            case .error: return Color.brandRed.opacity(0.15)
-            case .info: return Color.brandBlue.opacity(0.15)
-            case .neutral: return Color.gray.opacity(0.15)
+            case .success: return Color.brandGreen.opacity(0.13)
+            case .warning: return Color.brandOrange.opacity(0.14)
+            case .error: return Color.brandRed.opacity(0.13)
+            case .info: return Color.brandPrimary.opacity(0.12)
+            case .neutral: return Color.tertiaryBackground
             }
         }
         
@@ -29,23 +29,29 @@ struct StatusBadge: View {
             case .success: return Color.brandGreen
             case .warning: return Color.brandOrange
             case .error: return Color.brandRed
-            case .info: return Color.brandBlue
-            case .neutral: return Color.gray
+            case .info: return Color.brandPrimary
+            case .neutral: return Color.secondaryText
             }
         }
     }
     
     var body: some View {
-        Text(text)
-            .font(.caption)
-            .fontWeight(.semibold)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.backgroundColor)
-            .foregroundColor(color.textColor)
-            .cornerRadius(CornerRadius.sm)
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color.textColor)
+                .frame(width: 6, height: 6)
+
+            Text(text)
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(color.backgroundColor, in: Capsule())
+        .foregroundColor(color.textColor)
+        .accessibilityElement(children: .ignore)
             .accessibilityLabel("Status: \(text)")
-            .accessibilityHint(text)
     }
 }
 
