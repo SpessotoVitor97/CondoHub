@@ -20,13 +20,20 @@ jobs:
           persist-credentials: false
 
       - name: Build and test
+        shell: bash
         run: |
           xcodebuild -version
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          if ! xcrun simctl list runtimes --json | jq -e --arg runtime "$runtime" \
+            '.runtimes | any(.identifier == $runtime and .isAvailable)' >/dev/null; then
+            xcodebuild -downloadPlatform iOS -buildVersion 26.5
+          fi
+          simulator="$(xcrun simctl create 'CondoHub CI' com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
           mkdir -p "$RUNNER_TEMP/results"
           xcodebuild test \
             -project CondoHub.xcodeproj \
             -scheme CondoHub \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+            -destination "platform=iOS Simulator,id=$simulator" \
             -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/results/CondoHub.xcresult"
 
