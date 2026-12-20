@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftData
-import SwiftUI
 
 @Model
 final class Announcement {
@@ -51,15 +50,6 @@ enum AnnouncementCategory: String, Codable, CaseIterable {
         case .maintenance: return "wrench"
         case .community: return "person.3"
         case .general: return "info.circle"
-        }
-    }
-    
-    var color: Color {
-        switch self {
-        case .important: return .brandRed
-        case .maintenance: return .brandOrange
-        case .community: return .brandBlue
-        case .general: return .gray
         }
     }
 }

@@ -68,12 +68,13 @@ class PaymentsViewModel: PaymentsViewModelProtocol {
         return paymentsUseCase.getOverduePayments(from: payments)
     }
     
-    func processPayment(_ payment: Payment, method: PaymentMethod) async {
+    func processPayment(_ payment: Payment, method: PaymentMethod) async -> Bool {
         do {
             _ = try await paymentRepository.processPayment(id: payment.id, method: method)
             await loadPayments()
+            return true
         } catch {
-            self.error = .dataError("Não foi possível processar o pagamento")
+            return false
         }
     }
     

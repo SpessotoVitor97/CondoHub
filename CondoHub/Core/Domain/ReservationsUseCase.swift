@@ -11,17 +11,25 @@ import Foundation
 /// Follows Single Responsibility Principle: handles only reservation-related business operations
 protocol ReservationsUseCaseProtocol {
     func getUpcomingReservations(from reservations: [Reservation]) -> [Reservation]
+    func getReservationHistory(from reservations: [Reservation]) -> [Reservation]
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String]
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool
     func getReservationStatusMessage(for reservation: Reservation) -> String
 }
 
 class ReservationsUseCase: ReservationsUseCaseProtocol {
+    private let now: () -> Date
+
+    init(now: @escaping () -> Date = Date.init) {
+        self.now = now
+    }
 
     func getUpcomingReservations(from reservations: [Reservation]) -> [Reservation] {
-        let now = Date()
-        return reservations.filter { $0.date >= now }
-            .sorted { $0.date < $1.date }
+        ReservationSchedule.upcoming(reservations, asOf: now())
+    }
+
+    func getReservationHistory(from reservations: [Reservation]) -> [Reservation] {
+        ReservationSchedule.history(reservations, asOf: now())
     }
 
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
@@ -34,7 +42,7 @@ class ReservationsUseCase: ReservationsUseCaseProtocol {
 
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool {
         guard let (opening, closing) = openingMinutes(for: area),
-              let timeMinutes = minutesSinceMidnight(time) else {
+              let timeMinutes = ReservationSchedule.minutesSinceMidnight(time) else {
             return false
         }
         return timeMinutes >= opening && timeMinutes < closing
@@ -45,24 +53,12 @@ class ReservationsUseCase: ReservationsUseCaseProtocol {
             .split(separator: "-")
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard values.count == 2,
-              let opening = minutesSinceMidnight(values[0]),
-              let closing = minutesSinceMidnight(values[1]),
+              let opening = ReservationSchedule.minutesSinceMidnight(values[0]),
+              let closing = ReservationSchedule.minutesSinceMidnight(values[1]),
               opening < closing else {
             return nil
         }
         return (opening, closing)
-    }
-
-    private func minutesSinceMidnight(_ value: String) -> Int? {
-        let components = value.split(separator: ":")
-        guard components.count == 2,
-              let hour = Int(components[0]),
-              let minute = Int(components[1]),
-              (0...23).contains(hour),
-              (0...59).contains(minute) else {
-            return nil
-        }
-        return hour * 60 + minute
     }
 
     func getReservationStatusMessage(for reservation: Reservation) -> String {

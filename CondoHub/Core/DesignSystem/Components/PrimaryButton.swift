@@ -25,10 +25,10 @@ struct PrimaryButton: View {
                     .font(.headline)
             }
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(isDisabled ? Color.tertiaryBackground : Color.brandPrimary, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+            .background(isDisabled ? Color.tertiaryBackground : Color.brandFill, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
             .foregroundColor(isDisabled ? .secondaryText : .white)
             .clipShape(RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
-            .shadow(color: isDisabled ? .clear : Color.brandPrimary.opacity(0.18), radius: 12, x: 0, y: 6)
+            .shadow(color: isDisabled ? .clear : Color.brandFill.opacity(0.18), radius: 12, x: 0, y: 6)
         }
         .disabled(isDisabled || isLoading)
         .buttonStyle(.plain)

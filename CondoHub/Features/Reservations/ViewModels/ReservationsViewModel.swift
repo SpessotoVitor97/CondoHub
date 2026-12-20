@@ -53,6 +53,10 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
         return reservationsUseCase.getUpcomingReservations(from: reservations)
     }
 
+    func getReservationHistory() -> [Reservation] {
+        return reservationsUseCase.getReservationHistory(from: reservations)
+    }
+
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
         return reservationsUseCase.getAvailableTimeSlots(for: area, date: date)
     }

@@ -74,9 +74,82 @@ final class CondoHubUITests: XCTestCase {
         XCTAssertTrue(addReservation.waitForExistence(timeout: 5))
         addReservation.tap()
 
-        let unavailableStatus = app.descendants(matching: .any)["reservation.availability"]
+        let unavailableStatus = app.staticTexts["reservation.availability"]
         XCTAssertTrue(unavailableStatus.waitForExistence(timeout: 5))
         XCTAssertEqual(unavailableStatus.label, "Horário indisponível")
+
+        let save = app.buttons["reservation.save"]
+        XCTAssertTrue(save.exists)
+        XCTAssertFalse(save.isEnabled)
+    }
+
+    @MainActor
+    func testResidentCanCancelAConfirmedReservation() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let reservationAction = app.buttons["home.createReservation"]
+        XCTAssertTrue(reservationAction.waitForExistence(timeout: 10))
+        reservationAction.tap()
+
+        let cancelReservation = app.buttons["reservations.cancel"]
+        XCTAssertTrue(cancelReservation.waitForExistence(timeout: 5))
+        cancelReservation.tap()
+
+        let confirm = app.alerts.buttons["Confirmar"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+
+        XCTAssertTrue(cancelReservation.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["reservations.row"].exists)
+
+        app.buttons["Histórico"].tap()
+
+        XCTAssertTrue(app.buttons["reservations.row"].waitForExistence(timeout: 5))
+        let cancelledStatus = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Status: Cancelado"))
+            .firstMatch
+        XCTAssertTrue(cancelledStatus.waitForExistence(timeout: 5))
+        XCTAssertFalse(cancelReservation.exists)
+    }
+
+    @MainActor
+    func testSignInFinishesOnboardingBeforeShowingHome() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let profileTab = app.buttons["tab.profile"]
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 10))
+        profileTab.tap()
+
+        let signOut = app.buttons["profile.signOut"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !signOut.isHittable {
+            app.swipeUp()
+        }
+        signOut.tap()
+
+        let start = app.buttons["welcome.continue"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+
+        let email = app.textFields["signIn.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        email.tap()
+        email.typeText("resident@condohub.app")
+
+        let password = app.secureTextFields["signIn.password"]
+        password.tap()
+        password.typeText("Demo1234\n")
+
+        app.buttons["signIn.submit"].tap()
+
+        let skipNotifications = app.buttons["notifications.skip"]
+        XCTAssertTrue(skipNotifications.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["home.apartment"].exists)
+        skipNotifications.tap()
+
+        XCTAssertTrue(app.staticTexts["home.apartment"].waitForExistence(timeout: 10))
     }
 
     @MainActor

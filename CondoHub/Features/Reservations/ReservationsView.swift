@@ -71,25 +71,35 @@ struct ReservationsView: View {
                                 )
                             }
                         } else {
-                            VStack(spacing: 0) {
+                            VStack(spacing: Spacing.sm) {
                                 ForEach(filteredReservations, id: \.id) { reservation in
                                     Card(padding: Spacing.md) {
-                                        ReservationRow(reservation: reservation)
-                                    }
-                                        .contentShape(Rectangle())
-                                        .onTapGesture {
-                                            viewModel.selectReservation(reservation)
-                                        }
-                                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                            if reservation.status == .pending || reservation.status == .confirmed {
+                                        VStack(spacing: Spacing.sm) {
+                                            Button {
+                                                viewModel.selectReservation(reservation)
+                                            } label: {
+                                                ReservationRow(reservation: reservation)
+                                                    .contentShape(Rectangle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityIdentifier("reservations.row")
+
+                                            if selectedTab == .upcoming {
                                                 Button(role: .destructive) {
                                                     viewModel.reservationToDelete = reservation
                                                     viewModel.showingDeleteAlert = true
                                                 } label: {
-                                                    Label("Cancelar", systemImage: "xmark")
+                                                    Label("Cancelar reserva", systemImage: "xmark")
+                                                        .font(.subheadline.weight(.semibold))
+                                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                                        .foregroundColor(.brandRed)
+                                                        .background(Color.brandRed.opacity(0.09), in: RoundedRectangle(cornerRadius: CornerRadius.sm, style: .continuous))
                                                 }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("reservations.cancel")
                                             }
                                         }
+                                    }
                                 }
                             }
                             .padding(.horizontal, Spacing.page)
@@ -159,14 +169,9 @@ struct ReservationsView: View {
     }
 
     private var filteredReservations: [Reservation] {
-        let now = Date()
         switch selectedTab {
-        case .upcoming:
-            return viewModel.reservations.filter { $0.date >= now && $0.status != .cancelled }
-                .sorted { $0.date < $1.date }
-        case .history:
-            return viewModel.reservations.filter { $0.date < now || $0.status == .cancelled }
-                .sorted { $0.date > $1.date }
+        case .upcoming: return viewModel.getUpcomingReservations()
+        case .history: return viewModel.getReservationHistory()
         }
     }
 }

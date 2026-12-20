@@ -61,6 +61,7 @@ struct AuthenticationView: View {
         case .notificationPermission:
             NotificationPermissionView(onComplete: {
                 // Navigation is handled by AppView
+                authService.completeAuthentication()
             })
         }
     }

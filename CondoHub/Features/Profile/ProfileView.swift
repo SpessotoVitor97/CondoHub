@@ -121,6 +121,7 @@ struct ProfileView: View {
                             .background(Color.brandRed.opacity(0.09), in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("profile.signOut")
                 }
                 .padding(.horizontal, Spacing.page)
                 .padding(.top, Spacing.md)

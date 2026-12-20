@@ -109,6 +109,7 @@ struct MainTabView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
+                .accessibilityIdentifier("tab.\(tab)")
                 .accessibilityValue(isSelected ? "Selecionado" : "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }

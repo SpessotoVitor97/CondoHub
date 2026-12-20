@@ -57,6 +57,7 @@ struct WelcomeView: View {
             
             // Continue button
             PrimaryButton(title: "Começar", action: onContinue)
+                .accessibilityIdentifier("welcome.continue")
                 .padding(.horizontal, Spacing.xl)
             
             Spacer()

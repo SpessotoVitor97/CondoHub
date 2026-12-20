@@ -356,10 +356,11 @@ struct PaymentDetailView: View {
 // MARK: - Payment Method Sheet
 struct PaymentMethodSheet: View {
     let payment: Payment
-    let onMethodSelected: (PaymentMethod) async -> Void
+    let onMethodSelected: (PaymentMethod) async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var isProcessing = false
     @State private var showingConfirmation = false
+    @State private var paymentError: String?
 
     var body: some View {
         NavigationStack {
@@ -425,6 +426,14 @@ struct PaymentMethodSheet: View {
                     ProgressView("Registrando simulação...")
                 }
 
+                if let paymentError {
+                    Text(paymentError)
+                        .font(.footnote)
+                        .foregroundColor(.brandRed)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("payment.error")
+                }
+
                 Spacer()
             }
             .padding(Spacing.md)
@@ -447,10 +456,15 @@ struct PaymentMethodSheet: View {
 
     private func processPayment(_ method: PaymentMethod) {
         isProcessing = true
+        paymentError = nil
         Task { @MainActor in
-            await onMethodSelected(method)
+            let succeeded = await onMethodSelected(method)
             isProcessing = false
-            showingConfirmation = true
+            if succeeded {
+                showingConfirmation = true
+            } else {
+                paymentError = "Não foi possível registrar a simulação. Tente novamente."
+            }
         }
     }
 }

@@ -15,6 +15,7 @@ protocol AuthServiceProtocol {
     
     func signIn(email: String, password: String) async throws -> User
     func signUp(name: String, email: String, phone: String, password: String) async throws -> User
+    func completeAuthentication()
     func signOut() async throws
     func authenticateWithFaceID() async throws -> Bool
     func setPIN(_ pin: String) async throws

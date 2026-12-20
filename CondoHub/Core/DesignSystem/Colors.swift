@@ -9,7 +9,11 @@ import SwiftUI
 import UIKit
 
 extension Color {
-    static let brandPrimary = Color(red: 0.12, green: 0.31, blue: 0.27)
+    static let brandPrimary = adaptive(
+        light: UIColor(red: 0.12, green: 0.31, blue: 0.27, alpha: 1),
+        dark: UIColor(red: 0.56, green: 0.80, blue: 0.69, alpha: 1)
+    )
+    static let brandFill = Color(red: 0.12, green: 0.31, blue: 0.27)
     static let brandBlue = brandPrimary
     static let brandGreen = Color(red: 0.31, green: 0.48, blue: 0.36)
     static let brandOrange = Color(red: 0.73, green: 0.46, blue: 0.22)
@@ -61,7 +65,7 @@ extension Color {
     static let info = brandPrimary
 
     static let primaryGradient = LinearGradient(
-        colors: [brandPrimary, Color(red: 0.22, green: 0.43, blue: 0.36)],
+        colors: [brandFill, Color(red: 0.22, green: 0.43, blue: 0.36)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )

@@ -229,7 +229,7 @@ struct HomeView: View {
             RoundedRectangle(cornerRadius: CornerRadius.xl, style: .continuous)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         }
-        .shadow(color: Color.brandPrimary.opacity(0.2), radius: 22, x: 0, y: 12)
+        .shadow(color: Color.brandFill.opacity(0.2), radius: 22, x: 0, y: 12)
     }
     
     // MARK: - Important Alert
@@ -507,6 +507,17 @@ struct UpcomingCard: View {
     }
 }
 
+private extension AnnouncementCategory {
+    var tint: Color {
+        switch self {
+        case .important: return .brandRed
+        case .maintenance: return .brandOrange
+        case .community: return .brandBlue
+        case .general: return .gray
+        }
+    }
+}
+
 struct AnnouncementCard: View {
     let announcement: Announcement
     
@@ -514,7 +525,7 @@ struct AnnouncementCard: View {
         Card {
             HStack(spacing: Spacing.md) {
                 Image(systemName: announcement.category.iconName)
-                    .foregroundColor(announcement.category.color)
+                    .foregroundColor(announcement.category.tint)
                     .font(.title2)
                 
                 VStack(alignment: .leading, spacing: 4) {
@@ -551,7 +562,7 @@ struct AnnouncementDetailView: View {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         HStack {
                             Image(systemName: announcement.category.iconName)
-                                .foregroundColor(announcement.category.color)
+                                .foregroundColor(announcement.category.tint)
                                 .font(.title2)
                             
                             Text(announcement.category.displayName)

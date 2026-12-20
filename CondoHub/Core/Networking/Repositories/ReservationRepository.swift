@@ -19,15 +19,18 @@ protocol ReservationRepositoryProtocol {
 class MockReservationRepository: ReservationRepositoryProtocol {
     private let remoteDataSource: ReservationRemoteDataSourceProtocol
     private let demoSessionStore: DemoSessionStore?
+    private let now: () -> Date
     private var localReservations: [Reservation] = []
     private var hasLoaded = false
     
     init(
         remoteDataSource: ReservationRemoteDataSourceProtocol = ReservationRemoteDataSource(),
-        demoSessionStore: DemoSessionStore? = nil
+        demoSessionStore: DemoSessionStore? = nil,
+        now: @escaping () -> Date = Date.init
     ) {
         self.remoteDataSource = remoteDataSource
         self.demoSessionStore = demoSessionStore
+        self.now = now
     }
     
     func getReservations() async throws -> [Reservation] {
@@ -51,15 +54,12 @@ class MockReservationRepository: ReservationRepositoryProtocol {
     
     func createReservation(_ reservation: Reservation) async throws -> Reservation {
         _ = try await getReservations()
-        guard isValidTimeRange(startTime: reservation.startTime, endTime: reservation.endTime),
-              isWithinOpeningHours(area: reservation.area, startTime: reservation.startTime, endTime: reservation.endTime),
-              Calendar.current.startOfDay(for: reservation.date) >= Calendar.current.startOfDay(for: Date()),
-              try await checkAvailability(
-                area: reservation.area,
-                date: reservation.date,
-                startTime: reservation.startTime,
-                endTime: reservation.endTime
-              ) else {
+        guard try await checkAvailability(
+            area: reservation.area,
+            date: reservation.date,
+            startTime: reservation.startTime,
+            endTime: reservation.endTime
+        ) else {
             throw NSError(
                 domain: "ReservationRepository",
                 code: 409,
@@ -91,15 +91,14 @@ class MockReservationRepository: ReservationRepositoryProtocol {
     
     func getUpcomingReservations() async throws -> [Reservation] {
         let reservations = try await getReservations()
-        let startOfToday = Calendar.current.startOfDay(for: Date())
-        return reservations.filter {
-            $0.date >= startOfToday && ($0.status == .confirmed || $0.status == .pending)
-        }
+        return ReservationSchedule.upcoming(reservations, asOf: now())
     }
     
     func checkAvailability(area: ReservationArea, date: Date, startTime: String, endTime: String) async throws -> Bool {
         guard isValidTimeRange(startTime: startTime, endTime: endTime),
-              isWithinOpeningHours(area: area, startTime: startTime, endTime: endTime) else {
+              isWithinOpeningHours(area: area, startTime: startTime, endTime: endTime),
+              let start = ReservationSchedule.date(on: date, time: startTime),
+              start >= now() else {
             return false
         }
 
@@ -114,18 +113,18 @@ class MockReservationRepository: ReservationRepositoryProtocol {
     }
     
     private func isTimeOverlapping(start1: String, end1: String, start2: String, end2: String) -> Bool {
-        guard let t1 = minutesSinceMidnight(start1),
-              let t2 = minutesSinceMidnight(end1),
-              let t3 = minutesSinceMidnight(start2),
-              let t4 = minutesSinceMidnight(end2) else {
+        guard let t1 = ReservationSchedule.minutesSinceMidnight(start1),
+              let t2 = ReservationSchedule.minutesSinceMidnight(end1),
+              let t3 = ReservationSchedule.minutesSinceMidnight(start2),
+              let t4 = ReservationSchedule.minutesSinceMidnight(end2) else {
             return false
         }
         return t1 < t4 && t3 < t2
     }
 
     private func isValidTimeRange(startTime: String, endTime: String) -> Bool {
-        guard let start = minutesSinceMidnight(startTime),
-              let end = minutesSinceMidnight(endTime) else {
+        guard let start = ReservationSchedule.minutesSinceMidnight(startTime),
+              let end = ReservationSchedule.minutesSinceMidnight(endTime) else {
             return false
         }
         return start < end
@@ -136,27 +135,15 @@ class MockReservationRepository: ReservationRepositoryProtocol {
             .split(separator: "-")
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard openingTimes.count == 2,
-              let opening = minutesSinceMidnight(openingTimes[0]),
-              let closing = minutesSinceMidnight(openingTimes[1]),
-              let start = minutesSinceMidnight(startTime),
-              let end = minutesSinceMidnight(endTime) else {
+              let opening = ReservationSchedule.minutesSinceMidnight(openingTimes[0]),
+              let closing = ReservationSchedule.minutesSinceMidnight(openingTimes[1]),
+              let start = ReservationSchedule.minutesSinceMidnight(startTime),
+              let end = ReservationSchedule.minutesSinceMidnight(endTime) else {
             return false
         }
         return start >= opening && end <= closing
     }
 
-    private func minutesSinceMidnight(_ value: String) -> Int? {
-        let components = value.split(separator: ":")
-        guard components.count == 2,
-              let hour = Int(components[0]),
-              let minute = Int(components[1]),
-              (0...23).contains(hour),
-              (0...59).contains(minute) else {
-            return nil
-        }
-        return hour * 60 + minute
-    }
-    
     private func generateReservationCode() -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd"

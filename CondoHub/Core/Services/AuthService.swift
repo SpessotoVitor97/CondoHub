@@ -30,17 +30,20 @@ class MockAuthService: ObservableObject, AuthServiceProtocol {
     func signIn(email: String, password: String) async throws -> User {
         let user = try await userRepository.signIn(email: email, password: password)
         currentUser = user
-        isAuthenticated = true
         return user
     }
     
     func signUp(name: String, email: String, phone: String, password: String) async throws -> User {
         let user = try await userRepository.signUp(name: name, email: email, phone: phone, password: password)
         currentUser = user
-        isAuthenticated = true
         return user
     }
     
+    func completeAuthentication() {
+        guard currentUser != nil else { return }
+        isAuthenticated = true
+    }
+
     func signOut() async throws {
         try await userRepository.signOut()
         currentUser = nil
