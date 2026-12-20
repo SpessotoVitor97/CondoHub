@@ -408,3 +408,12 @@ The CondoHub POC is now complete with a solid layered architecture demonstrating
 8. Add environment/configuration support (dev/staging/prod)
 9. Expand navigation coordinator for complex flows
 10. Add data validation and sanitization in DTOs
+
+## Verification
+
+- Compile the app and both test bundles: `xcodebuild build-for-testing -project CondoHub.xcodeproj -scheme CondoHub -destination 'generic/platform=iOS Simulator'`
+- Run tests: `xcodebuild test -project CondoHub.xcodeproj -scheme CondoHub -destination 'platform=iOS Simulator,name=<device>' -parallel-testing-enabled NO` (add `-only-testing:CondoHubTests` for the unit suite only)
+- CI (`.github/workflows/ios.yml`) runs the unit and UI suites on every pull request with Xcode 26.6 / iOS 26.5 and uploads `CondoHub.xcresult`
+- UI tests find elements by accessibility identifier (`home.*`, `tab.*`, `reservations.*`, `reservation.*`, `visitor.*`, `signIn.*`, `profile.*`); keep them stable when changing views
+- New Swift files are picked up automatically (file-system-synchronized groups), so `project.pbxproj` needs no edits
+- If the local simulator stalls before reporting test cases, the non-view sources (`Core/` except `DesignSystem`, plus the ViewModels) and `CondoHubTests` also compile as a throwaway macOS SwiftPM package (Swift 5 mode, `.defaultIsolation(MainActor.self)`), which runs the unit suite through `swift test`
