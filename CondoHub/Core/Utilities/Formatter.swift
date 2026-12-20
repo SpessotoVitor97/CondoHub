@@ -68,7 +68,9 @@ class Formatter {
             return "Hoje"
         } else if calendar.isDateInYesterday(date) {
             return "Ontem"
-        } else if let days = calendar.dateComponents([.day], from: date, to: now).day, days < 7 {
+        } else if calendar.isDateInTomorrow(date) {
+            return "Amanhã"
+        } else if let days = calendar.dateComponents([.day], from: date, to: now).day, (1..<7).contains(days) {
             return "Há \(days) dias"
         } else {
             return formatDate(date)
