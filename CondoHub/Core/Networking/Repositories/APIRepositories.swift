@@ -437,6 +437,7 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func createReservation(_ reservation: Reservation) async throws -> Reservation {
+        let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
         guard try await checkAvailability(
             area: reservation.area,
             date: reservation.date,
@@ -446,7 +447,6 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
             throw APIError.conflict("O horário selecionado não está disponível.")
         }
 
-        let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
         let payload = APICreateReservationRequest(
             apartmentId: apartmentId,
             area: reservation.area,
