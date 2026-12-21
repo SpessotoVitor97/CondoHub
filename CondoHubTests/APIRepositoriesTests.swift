@@ -371,4 +371,43 @@ struct APIRepositoriesTests {
         #expect(post.category == .forSale)
         try await communityRepo.reportPost(id: Self.recordID)
     }
+
+    @Test func paymentRepositoryPaginatesAllPagesForListAndBalance() async throws {
+        let (client, id) = makeClient { request in
+            let components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)
+            let offset = Int(components?.queryItems?.first { $0.name == "offset" }?.value ?? "0") ?? 0
+            if offset == 0 {
+                let page1: [[String: Any]] = (0..<100).map { index in
+                    [
+                        "id": UUID().uuidString.lowercased(),
+                        "apartmentId": Self.apartmentID.uuidString.lowercased(),
+                        "title": "Taxa \(index)",
+                        "amount": 100.0,
+                        "dueDate": "2026-12-01T00:00:00.000Z",
+                        "paidDate": "2026-12-01T00:00:00.000Z",
+                        "status": "paid",
+                        "category": "condo_fee",
+                        "paymentMethod": "pix"
+                    ]
+                }
+                return try self.jsonResponse(request, object: page1)
+            }
+            let page2: [[String: Any]] = [[
+                "id": UUID().uuidString.lowercased(),
+                "apartmentId": Self.apartmentID.uuidString.lowercased(),
+                "title": "Taxa página 2",
+                "amount": 250.0,
+                "dueDate": "2027-01-10T00:00:00.000Z",
+                "status": "pending",
+                "category": "condo_fee"
+            ]]
+            return try self.jsonResponse(request, object: page2)
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIPaymentRepository(apiClient: client)
+        let payments = try await repo.getPayments()
+        #expect(payments.count == 101)
+        #expect(try await repo.getOutstandingBalance() == 250.0)
+    }
 }

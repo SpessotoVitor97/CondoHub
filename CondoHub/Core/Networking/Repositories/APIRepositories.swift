@@ -128,7 +128,7 @@ final class APIApartmentRepository: ApartmentRepositoryProtocol {
     }
 
     func getApartmentByUser(userId: UUID) async throws -> Apartment {
-        let dtos: [APIApartmentDTO] = try await apiClient.get("apartments")
+        let dtos: [APIApartmentDTO] = try await apiClient.getAllPages("apartments")
         guard let first = dtos.first else {
             throw APIError.notFound("Nenhum apartamento encontrado para esta conta.")
         }
@@ -161,7 +161,7 @@ final class APIVisitorRepository: VisitorRepositoryProtocol {
     }
 
     func getVisitors() async throws -> [Visitor] {
-        let dtos: [APIVisitorDTO] = try await apiClient.get("visitors")
+        let dtos: [APIVisitorDTO] = try await apiClient.getAllPages("visitors")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.arrivalDate > $1.arrivalDate }
     }
@@ -248,7 +248,7 @@ final class APIDeliveryRepository: DeliveryRepositoryProtocol {
     }
 
     func getDeliveries() async throws -> [Delivery] {
-        let dtos: [APIDeliveryDTO] = try await apiClient.get("deliveries")
+        let dtos: [APIDeliveryDTO] = try await apiClient.getAllPages("deliveries")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.receivedAt > $1.receivedAt }
     }
@@ -308,7 +308,7 @@ final class APIPaymentRepository: PaymentRepositoryProtocol {
     }
 
     func getPayments() async throws -> [Payment] {
-        let dtos: [APIPaymentDTO] = try await apiClient.get("payments")
+        let dtos: [APIPaymentDTO] = try await apiClient.getAllPages("payments")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.dueDate > $1.dueDate }
     }
@@ -375,7 +375,7 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func getReservations() async throws -> [Reservation] {
-        let dtos: [APIReservationDTO] = try await apiClient.get("reservations")
+        let dtos: [APIReservationDTO] = try await apiClient.getAllPages("reservations")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.date > $1.date }
     }
@@ -480,7 +480,7 @@ final class APIMaintenanceRepository: MaintenanceRepositoryProtocol {
     }
 
     func getMaintenanceRequests() async throws -> [MaintenanceRequest] {
-        let dtos: [APIMaintenanceRequestDTO] = try await apiClient.get("maintenance")
+        let dtos: [APIMaintenanceRequestDTO] = try await apiClient.getAllPages("maintenance")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.createdAt > $1.createdAt }
     }
@@ -539,7 +539,7 @@ final class APIAnnouncementRepository: AnnouncementRepositoryProtocol {
     }
 
     func getAnnouncements() async throws -> [Announcement] {
-        let dtos: [APIAnnouncementDTO] = try await apiClient.get("announcements")
+        let dtos: [APIAnnouncementDTO] = try await apiClient.getAllPages("announcements")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.createdAt > $1.createdAt }
     }
@@ -568,7 +568,7 @@ final class APIDocumentRepository: DocumentRepositoryProtocol {
     }
 
     func getDocuments() async throws -> [Document] {
-        let dtos: [APIDocumentDTO] = try await apiClient.get("documents")
+        let dtos: [APIDocumentDTO] = try await apiClient.getAllPages("documents")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.date > $1.date }
     }
@@ -601,7 +601,7 @@ final class APINotificationRepository: NotificationRepositoryProtocol {
     }
 
     func getNotifications() async throws -> [AppNotification] {
-        let dtos: [APINotificationDTO] = try await apiClient.get("notifications")
+        let dtos: [APINotificationDTO] = try await apiClient.getAllPages("notifications")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.date > $1.date }
     }
@@ -644,7 +644,7 @@ final class APICommunityRepository: CommunityRepositoryProtocol {
     }
 
     func getPosts() async throws -> [CommunityPost] {
-        let dtos: [APICommunityPostDTO] = try await apiClient.get("community-posts")
+        let dtos: [APICommunityPostDTO] = try await apiClient.getAllPages("community-posts")
         return try dtos.map { try $0.toModel() }
             .sorted { $0.createdAt > $1.createdAt }
     }

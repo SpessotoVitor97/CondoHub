@@ -54,6 +54,30 @@ extension APIClientProtocol {
         try await request(.get, path: path, queryItems: queryItems, requiresAuth: requiresAuth)
     }
 
+    func getAllPages<Item: Decodable>(
+        _ path: String,
+        queryItems: [URLQueryItem] = [],
+        pageSize: Int = 100,
+        maxPages: Int = 50,
+        requiresAuth: Bool = true
+    ) async throws -> [Item] {
+        var allItems: [Item] = []
+        var offset = 0
+        for _ in 0..<maxPages {
+            let pageQuery = queryItems + [
+                URLQueryItem(name: "limit", value: String(pageSize)),
+                URLQueryItem(name: "offset", value: String(offset))
+            ]
+            let page: [Item] = try await get(path, queryItems: pageQuery, requiresAuth: requiresAuth)
+            allItems.append(contentsOf: page)
+            if page.count < pageSize {
+                break
+            }
+            offset += pageSize
+        }
+        return allItems
+    }
+
     func post<Body: Encodable, Response: Decodable>(
         _ path: String,
         body: Body,
