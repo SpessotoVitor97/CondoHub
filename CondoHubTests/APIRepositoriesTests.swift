@@ -427,7 +427,8 @@ struct APIRepositoriesTests {
                         "paidDate": "2026-12-01T00:00:00.000Z",
                         "status": "paid",
                         "category": "condo_fee",
-                        "paymentMethod": "pix"
+                        "paymentMethod": "pix",
+                        "referenceMonth": "2026-12"
                     ]
                 }
                 return try self.jsonResponse(request, object: page1)
@@ -439,7 +440,8 @@ struct APIRepositoriesTests {
                 "amount": 250.0,
                 "dueDate": "2027-01-10T00:00:00.000Z",
                 "status": "pending",
-                "category": "condo_fee"
+                "category": "condo_fee",
+                "referenceMonth": "2027-01"
             ]]
             return try self.jsonResponse(request, object: page2)
         }

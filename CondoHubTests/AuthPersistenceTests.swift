@@ -245,10 +245,16 @@ struct AuthPersistenceTests {
             user: PersistedUser(from: user)
         ))
 
-        let (client, id) = makeClient(tokenStore: tokenStore) { _ in
+        let id = UUID().uuidString
+        defer { MockURLProtocol.unregister(id: id) }
+        let session = MockURLProtocol.makeSession(id: id) { _ in
             throw URLError(.notConnectedToInternet)
         }
-        defer { MockURLProtocol.unregister(id: id) }
+        let client = URLSessionAPIClient(
+            configuration: APIConfiguration(baseURL: URL(string: "http://localhost:8080")!),
+            session: session,
+            tokenProvider: { tokenStore.loadSession()?.accessToken }
+        )
 
         let repo = APIUserRepository(apiClient: client, tokenStore: tokenStore)
         let authService = AuthService(
