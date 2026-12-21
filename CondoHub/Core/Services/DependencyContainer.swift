@@ -11,6 +11,7 @@ class DependencyContainer {
     let configuration: APIConfiguration
     let demoSessionStore: DemoSessionStore
     let tokenStore: TokenStoreProtocol
+    let staffApartmentContext = StaffApartmentContext()
 
     var isUsingMockData: Bool {
         configuration.useMockData
@@ -129,24 +130,48 @@ class DependencyContainer {
                 apiClient: apiClient,
                 tokenStore: resolvedTokenStore
             )
-            resolvedVisitorRepository = visitorRepository ?? APIVisitorRepository(apiClient: apiClient)
+            let apartmentContext = self.staffApartmentContext
+            let staffApartmentIdProvider: () -> UUID? = {
+                apartmentContext.selectedApartmentId ?? resolvedTokenStore.loadSession()?.user.apartmentId
+            }
+            let roleProvider: () -> UserRole? = {
+                resolvedTokenStore.loadSession()?.user.role
+            }
+
+            resolvedVisitorRepository = visitorRepository ?? APIVisitorRepository(
+                apiClient: apiClient,
+                apartmentIdProvider: staffApartmentIdProvider,
+                roleProvider: roleProvider
+            )
             resolvedDeliveryRepository = deliveryRepository ?? APIDeliveryRepository(
                 apiClient: apiClient,
-                apartmentIdProvider: { resolvedTokenStore.loadSession()?.user.apartmentId },
+                apartmentIdProvider: staffApartmentIdProvider,
                 recipientNameProvider: { resolvedTokenStore.loadSession()?.user.name },
-                roleProvider: { resolvedTokenStore.loadSession()?.user.role }
+                roleProvider: roleProvider
             )
-            resolvedMaintenanceRepository = maintenanceRepository ?? APIMaintenanceRepository(apiClient: apiClient)
+            resolvedMaintenanceRepository = maintenanceRepository ?? APIMaintenanceRepository(
+                apiClient: apiClient,
+                apartmentIdProvider: staffApartmentIdProvider,
+                roleProvider: roleProvider
+            )
             resolvedPaymentRepository = paymentRepository ?? APIPaymentRepository(
                 apiClient: apiClient,
-                apartmentIdProvider: { resolvedTokenStore.loadSession()?.user.apartmentId },
-                roleProvider: { resolvedTokenStore.loadSession()?.user.role }
+                apartmentIdProvider: staffApartmentIdProvider,
+                roleProvider: roleProvider
             )
-            resolvedReservationRepository = reservationRepository ?? APIReservationRepository(apiClient: apiClient)
+            resolvedReservationRepository = reservationRepository ?? APIReservationRepository(
+                apiClient: apiClient,
+                apartmentIdProvider: staffApartmentIdProvider,
+                roleProvider: roleProvider
+            )
             resolvedAnnouncementRepository = announcementRepository ?? APIAnnouncementRepository(apiClient: apiClient)
             resolvedDocumentRepository = documentRepository ?? APIDocumentRepository(apiClient: apiClient)
             resolvedNotificationRepository = notificationRepository ?? APINotificationRepository(apiClient: apiClient)
-            resolvedCommunityRepository = communityRepository ?? APICommunityRepository(apiClient: apiClient)
+            resolvedCommunityRepository = communityRepository ?? APICommunityRepository(
+                apiClient: apiClient,
+                apartmentIdProvider: staffApartmentIdProvider,
+                roleProvider: roleProvider
+            )
             resolvedAuthService = authService ?? AuthService(
                 userRepository: resolvedUserRepository,
                 tokenStore: resolvedTokenStore
@@ -222,7 +247,9 @@ class DependencyContainer {
         self.homeAnnouncementsViewModel = announcementsViewModel
         self.homeCoordinatorViewModel = coordinatorViewModel
 
+        let apartmentContext = self.staffApartmentContext
         resolvedAuthService.onSessionCleared = { [weak coordinatorViewModel] in
+            apartmentContext.clear()
             coordinatorViewModel?.clearData()
         }
     }

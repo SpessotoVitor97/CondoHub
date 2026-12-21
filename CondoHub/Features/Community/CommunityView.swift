@@ -159,6 +159,8 @@ struct AddPostView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var postText = ""
     @State private var isPosting = false
+    @State private var selectedApartment: Apartment?
+    @State private var showingApartmentPicker = false
     
     let onPost: (String) -> Void
     
@@ -168,6 +170,27 @@ struct AddPostView: View {
                 Text("Compartilhe algo com a comunidade")
                     .font(.headline)
                     .foregroundColor(.text)
+
+                if StaffRoleHelper.requiresApartmentSelection {
+                    Button {
+                        showingApartmentPicker = true
+                    } label: {
+                        HStack {
+                            Text("Apartamento")
+                                .foregroundColor(.text)
+                            Spacer()
+                            Text(selectedApartment.map { "\($0.building) · Apto \($0.number)" } ?? "Selecionar")
+                                .foregroundColor(selectedApartment == nil ? .secondaryText : .brandBlue)
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundColor(.secondaryText)
+                        }
+                        .padding()
+                        .background(Color.secondaryBackground)
+                        .cornerRadius(CornerRadius.md)
+                    }
+                    .accessibilityIdentifier("staff.apartmentPicker")
+                }
                 
                 TextField("O que você gostaria de compartilhar?", text: $postText, axis: .vertical)
                     .lineLimit(3...8)
@@ -182,13 +205,16 @@ struct AddPostView: View {
                         postContent()
                     },
                     isLoading: isPosting,
-                    isDisabled: postText.isEmpty
+                    isDisabled: postText.isEmpty || (StaffRoleHelper.requiresApartmentSelection && selectedApartment == nil)
                 )
                 .padding(.horizontal, Spacing.md)
             }
             .padding(Spacing.md)
             .navigationTitle("Nova publicação")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingApartmentPicker) {
+                ApartmentSearchSheet(selectedApartment: $selectedApartment)
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancelar") {

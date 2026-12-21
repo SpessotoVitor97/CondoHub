@@ -127,6 +127,17 @@ final class APIApartmentRepository: ApartmentRepositoryProtocol {
         self.tokenStore = tokenStore
     }
 
+    func getApartments() async throws -> [Apartment] {
+        let dtos: [APIApartmentDTO] = try await apiClient.getAllPages("apartments")
+        return dtos.map { $0.toModel() }
+            .sorted {
+                if $0.building != $1.building {
+                    return $0.building < $1.building
+                }
+                return $0.number < $1.number
+            }
+    }
+
     func getApartment(id: UUID) async throws -> Apartment {
         let dto: APIApartmentDTO = try await apiClient.get("apartments/\(id.uuidString.lowercased())")
         return dto.toModel()
@@ -167,9 +178,17 @@ final class APIApartmentRepository: ApartmentRepositoryProtocol {
 
 final class APIVisitorRepository: VisitorRepositoryProtocol {
     private let apiClient: APIClientProtocol
+    private let apartmentIdProvider: () -> UUID?
+    private let roleProvider: () -> UserRole?
 
-    init(apiClient: APIClientProtocol) {
+    init(
+        apiClient: APIClientProtocol,
+        apartmentIdProvider: @escaping () -> UUID? = { nil },
+        roleProvider: @escaping () -> UserRole? = { nil }
+    ) {
         self.apiClient = apiClient
+        self.apartmentIdProvider = apartmentIdProvider
+        self.roleProvider = roleProvider
     }
 
     func getVisitors() async throws -> [Visitor] {
@@ -184,11 +203,13 @@ final class APIVisitorRepository: VisitorRepositoryProtocol {
     }
 
     func createVisitor(_ visitor: Visitor) async throws -> Visitor {
+        let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
         let accessCode = visitor.accessCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? Self.generateAccessCode()
             : visitor.accessCode.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let payload = APICreateVisitorRequest(
+            apartmentId: apartmentId,
             name: visitor.name.trimmingCharacters(in: .whitespacesAndNewlines),
             phone: visitor.phone.trimmingCharacters(in: .whitespacesAndNewlines),
             arrivalDate: APIDateCodec.formatDateTime(visitor.arrivalDate),
@@ -389,13 +410,19 @@ final class APIPaymentRepository: PaymentRepositoryProtocol {
 final class APIReservationRepository: ReservationRepositoryProtocol {
     private let apiClient: APIClientProtocol
     private let now: () -> Date
+    private let apartmentIdProvider: () -> UUID?
+    private let roleProvider: () -> UserRole?
 
     init(
         apiClient: APIClientProtocol,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        apartmentIdProvider: @escaping () -> UUID? = { nil },
+        roleProvider: @escaping () -> UserRole? = { nil }
     ) {
         self.apiClient = apiClient
         self.now = now
+        self.apartmentIdProvider = apartmentIdProvider
+        self.roleProvider = roleProvider
     }
 
     func getReservations() async throws -> [Reservation] {
@@ -419,7 +446,9 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
             throw APIError.conflict("O horário selecionado não está disponível.")
         }
 
+        let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
         let payload = APICreateReservationRequest(
+            apartmentId: apartmentId,
             area: reservation.area,
             date: APIDateCodec.formatDateOnly(reservation.date),
             startTime: reservation.startTime,
@@ -531,9 +560,17 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
 
 final class APIMaintenanceRepository: MaintenanceRepositoryProtocol {
     private let apiClient: APIClientProtocol
+    private let apartmentIdProvider: () -> UUID?
+    private let roleProvider: () -> UserRole?
 
-    init(apiClient: APIClientProtocol) {
+    init(
+        apiClient: APIClientProtocol,
+        apartmentIdProvider: @escaping () -> UUID? = { nil },
+        roleProvider: @escaping () -> UserRole? = { nil }
+    ) {
         self.apiClient = apiClient
+        self.apartmentIdProvider = apartmentIdProvider
+        self.roleProvider = roleProvider
     }
 
     func getMaintenanceRequests() async throws -> [MaintenanceRequest] {
@@ -548,7 +585,9 @@ final class APIMaintenanceRepository: MaintenanceRepositoryProtocol {
     }
 
     func createMaintenanceRequest(_ request: MaintenanceRequest) async throws -> MaintenanceRequest {
+        let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
         let payload = APICreateMaintenanceRequest(
+            apartmentId: apartmentId,
             category: request.category,
             title: request.title.trimmingCharacters(in: .whitespacesAndNewlines),
             requestDescription: request.requestDescription.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -695,9 +734,17 @@ final class APINotificationRepository: NotificationRepositoryProtocol {
 
 final class APICommunityRepository: CommunityRepositoryProtocol {
     private let apiClient: APIClientProtocol
+    private let apartmentIdProvider: () -> UUID?
+    private let roleProvider: () -> UserRole?
 
-    init(apiClient: APIClientProtocol) {
+    init(
+        apiClient: APIClientProtocol,
+        apartmentIdProvider: @escaping () -> UUID? = { nil },
+        roleProvider: @escaping () -> UserRole? = { nil }
+    ) {
         self.apiClient = apiClient
+        self.apartmentIdProvider = apartmentIdProvider
+        self.roleProvider = roleProvider
     }
 
     func getPosts() async throws -> [CommunityPost] {
@@ -712,7 +759,9 @@ final class APICommunityRepository: CommunityRepositoryProtocol {
     }
 
     func createPost(_ post: CommunityPost) async throws -> CommunityPost {
+        let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
         let payload = APICreateCommunityPostRequest(
+            apartmentId: apartmentId,
             title: post.title.trimmingCharacters(in: .whitespacesAndNewlines),
             body: post.body.trimmingCharacters(in: .whitespacesAndNewlines),
             category: post.category,
@@ -732,4 +781,14 @@ final class APICommunityRepository: CommunityRepositoryProtocol {
     func getPostsByCategory(_ category: CommunityCategory) async throws -> [CommunityPost] {
         try await getPosts().filter { $0.category == category }
     }
+}
+
+private func resolveStaffApartmentId(role: UserRole?, apartmentId: UUID?) throws -> String? {
+    guard role == .staff || role == .administrator else {
+        return nil
+    }
+    guard let apartmentId else {
+        throw APIError.validationError("Selecione um apartamento para continuar.")
+    }
+    return apartmentId.uuidString.lowercased()
 }

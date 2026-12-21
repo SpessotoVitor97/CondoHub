@@ -166,6 +166,7 @@ struct APIVisitorDTO: Decodable {
 }
 
 struct APICreateVisitorRequest: Encodable {
+    let apartmentId: String?
     let name: String
     let phone: String
     let arrivalDate: String
@@ -174,6 +175,28 @@ struct APICreateVisitorRequest: Encodable {
     let accessCode: String
     let visitorType: VisitorType
     let notes: String?
+
+    init(
+        apartmentId: String? = nil,
+        name: String,
+        phone: String,
+        arrivalDate: String,
+        expirationDate: String,
+        vehicle: String?,
+        accessCode: String,
+        visitorType: VisitorType,
+        notes: String?
+    ) {
+        self.apartmentId = apartmentId
+        self.name = name
+        self.phone = phone
+        self.arrivalDate = arrivalDate
+        self.expirationDate = expirationDate
+        self.vehicle = vehicle
+        self.accessCode = accessCode
+        self.visitorType = visitorType
+        self.notes = notes
+    }
 }
 
 struct APIUpdateVisitorRequest: Encodable {
@@ -331,12 +354,31 @@ struct APIReservationAvailabilityResponse: Decodable {
 }
 
 struct APICreateReservationRequest: Encodable {
+    let apartmentId: String?
     let area: ReservationArea
     let date: String
     let startTime: String
     let endTime: String
     let numberOfPeople: Int
     let notes: String?
+
+    init(
+        apartmentId: String? = nil,
+        area: ReservationArea,
+        date: String,
+        startTime: String,
+        endTime: String,
+        numberOfPeople: Int,
+        notes: String?
+    ) {
+        self.apartmentId = apartmentId
+        self.area = area
+        self.date = date
+        self.startTime = startTime
+        self.endTime = endTime
+        self.numberOfPeople = numberOfPeople
+        self.notes = notes
+    }
 }
 
 struct APICancelStatusRequest<Status: Encodable>: Encodable {
@@ -375,11 +417,28 @@ struct APIMaintenanceRequestDTO: Decodable {
 }
 
 struct APICreateMaintenanceRequest: Encodable {
+    let apartmentId: String?
     let category: MaintenanceCategory
     let title: String
     let requestDescription: String
     let priority: MaintenancePriority
     let photos: [String]
+
+    init(
+        apartmentId: String? = nil,
+        category: MaintenanceCategory,
+        title: String,
+        requestDescription: String,
+        priority: MaintenancePriority,
+        photos: [String]
+    ) {
+        self.apartmentId = apartmentId
+        self.category = category
+        self.title = title
+        self.requestDescription = requestDescription
+        self.priority = priority
+        self.photos = photos
+    }
 }
 
 struct APIUpdateMaintenanceRequest: Encodable {
@@ -492,10 +551,25 @@ struct APICommunityPostDTO: Decodable {
 }
 
 struct APICreateCommunityPostRequest: Encodable {
+    let apartmentId: String?
     let title: String
     let body: String
     let category: CommunityCategory
     let imageUrl: String?
+
+    init(
+        apartmentId: String? = nil,
+        title: String,
+        body: String,
+        category: CommunityCategory,
+        imageUrl: String?
+    ) {
+        self.apartmentId = apartmentId
+        self.title = title
+        self.body = body
+        self.category = category
+        self.imageUrl = imageUrl
+    }
 }
 
 struct APIReportCommunityPostRequest: Encodable {

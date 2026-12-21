@@ -351,6 +351,7 @@ struct AddVisitorView: View {
     @State private var savedVisitor: Visitor?
     @State private var saveError: String?
     @State private var isCodeCopied = false
+    @State private var selectedApartment: Apartment?
 
     let onSave: (Visitor) async -> Visitor?
 
@@ -387,6 +388,9 @@ struct AddVisitorView: View {
 
     private var visitorForm: some View {
         Form {
+            if StaffRoleHelper.requiresApartmentSelection {
+                ApartmentPickerSection(selectedApartment: $selectedApartment)
+            }
             Section {
                 TextField("Nome completo", text: $name)
                     .textContentType(.name)
@@ -510,6 +514,7 @@ struct AddVisitorView: View {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         phone.filter { $0.isNumber }.count >= 10 &&
         arrivalDate >= Date() &&
+        (!StaffRoleHelper.requiresApartmentSelection || selectedApartment != nil) &&
         !isSaving
     }
 

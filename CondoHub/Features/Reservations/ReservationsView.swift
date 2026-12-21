@@ -342,6 +342,7 @@ struct AddReservationView: View {
     @State private var bookedSlots: [ReservationBookedSlot] = []
     @State private var saveError: String?
     @State private var savedReservation: Reservation?
+    @State private var selectedApartment: Apartment?
 
     let slotsForArea: (ReservationArea, Date) -> [String]
     var bookedSlotsForArea: (ReservationArea, Date) async -> [ReservationBookedSlot] = { _, _ in [] }
@@ -384,6 +385,9 @@ struct AddReservationView: View {
 
     private var reservationForm: some View {
         Form {
+            if StaffRoleHelper.requiresApartmentSelection {
+                ApartmentPickerSection(selectedApartment: $selectedApartment)
+            }
             Section {
                 Picker("Área", selection: $area) {
                     ForEach(ReservationArea.allCases, id: \.self) { option in
@@ -521,7 +525,8 @@ struct AddReservationView: View {
 
     private var canSave: Bool {
         !isSaving && !isCheckingAvailability &&
-        isAvailable == true && !startTimeOptions.isEmpty && startTime < endTime
+        isAvailable == true && !startTimeOptions.isEmpty && startTime < endTime &&
+        (!StaffRoleHelper.requiresApartmentSelection || selectedApartment != nil)
     }
 
     private func selectionChanged() {

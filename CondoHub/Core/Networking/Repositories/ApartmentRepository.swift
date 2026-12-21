@@ -8,9 +8,16 @@
 import Foundation
 
 protocol ApartmentRepositoryProtocol {
+    func getApartments() async throws -> [Apartment]
     func getApartment(id: UUID) async throws -> Apartment
     func getApartmentByUser(userId: UUID) async throws -> Apartment
     func updateApartment(_ apartment: Apartment) async throws -> Apartment
+}
+
+extension ApartmentRepositoryProtocol {
+    func getApartments() async throws -> [Apartment] {
+        []
+    }
 }
 
 class MockApartmentRepository: ApartmentRepositoryProtocol {

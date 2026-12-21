@@ -452,4 +452,111 @@ struct APIRepositoriesTests {
         #expect(payments.count == 101)
         #expect(try await repo.getOutstandingBalance() == 250.0)
     }
+
+    @Test func residentCannotMarkPaymentAsPaid() async throws {
+        let (client, id) = makeClient { request in
+            Issue.record("Resident payment mark-paid should not hit network: \(request.url?.path ?? "")")
+            return try self.jsonResponse(request, object: [:])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIPaymentRepository(apiClient: client, roleProvider: { .resident })
+        await #expect(throws: APIError.self) {
+            _ = try await repo.processPayment(id: Self.recordID, method: .pix)
+        }
+    }
+
+    @Test func residentCannotMarkDeliveryPickedUp() async throws {
+        let (client, id) = makeClient { request in
+            Issue.record("Resident delivery pickup should not hit network: \(request.url?.path ?? "")")
+            return try self.jsonResponse(request, object: [:])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIDeliveryRepository(apiClient: client, roleProvider: { .resident })
+        await #expect(throws: APIError.self) {
+            _ = try await repo.markAsPickedUp(id: Self.recordID)
+        }
+    }
+
+    @Test func reservationAvailabilityUsesAnonymizedCrossApartmentSlots() async throws {
+        let (client, id) = makeClient { request in
+            #expect(request.url?.path == "/api/v1/reservations/availability")
+            return try self.jsonResponse(request, object: [
+                "bookedSlots": [
+                    ["startTime": "19:00", "endTime": "23:00"]
+                ]
+            ])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
+        let futureDate = fixedNow.addingTimeInterval(86_400 * 2)
+        let repo = APIReservationRepository(apiClient: client, now: { fixedNow })
+
+        let slots = try await repo.getBookedSlots(area: .partyRoom, date: futureDate)
+        #expect(slots == [ReservationBookedSlot(startTime: "19:00", endTime: "23:00")])
+
+        let overlapping = try await repo.checkAvailability(
+            area: .partyRoom,
+            date: futureDate,
+            startTime: "20:00",
+            endTime: "22:00"
+        )
+        #expect(overlapping == false)
+
+        let free = try await repo.checkAvailability(
+            area: .partyRoom,
+            date: futureDate,
+            startTime: "10:00",
+            endTime: "14:00"
+        )
+        #expect(free == true)
+    }
+
+    @Test func staffCreationIncludesSelectedApartmentIdAndRequiresSelection() async throws {
+        var sentApartmentId: String?
+        let (client, id) = makeClient { request in
+            let body = MockURLProtocol.bodyData(from: request)
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            sentApartmentId = body["apartmentId"] as? String
+            return try self.jsonResponse(request, statusCode: 201, object: [
+                "id": Self.recordID.uuidString.lowercased(),
+                "name": "Carlos",
+                "phone": "11988887777",
+                "arrivalDate": "2027-01-10T10:00:00.000Z",
+                "expirationDate": "2027-01-10T12:00:00.000Z",
+                "accessCode": "ABC123",
+                "status": "pending",
+                "visitorType": "guest"
+            ])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let visitor = Visitor(
+            name: "Carlos",
+            phone: "11988887777",
+            arrivalDate: Date().addingTimeInterval(3600),
+            expirationDate: Date().addingTimeInterval(7200),
+            accessCode: "ABC123",
+            visitorType: .guest
+        )
+
+        let repoWithoutSelection = APIVisitorRepository(
+            apiClient: client,
+            apartmentIdProvider: { nil },
+            roleProvider: { .staff }
+        )
+        await #expect(throws: APIError.self) {
+            _ = try await repoWithoutSelection.createVisitor(visitor)
+        }
+
+        let repoWithSelection = APIVisitorRepository(
+            apiClient: client,
+            apartmentIdProvider: { Self.apartmentID },
+            roleProvider: { .staff }
+        )
+        _ = try await repoWithSelection.createVisitor(visitor)
+        #expect(sentApartmentId == Self.apartmentID.uuidString.lowercased())
+    }
 }

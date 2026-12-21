@@ -331,12 +331,17 @@ struct AddMaintenanceView: View {
     @State private var requestDescription = ""
     @State private var priority: MaintenancePriority = .medium
     @State private var isSaving = false
+    @State private var selectedApartment: Apartment?
     
     let onSave: (MaintenanceRequest) -> Void
     
     var body: some View {
         NavigationStack {
             Form {
+                if StaffRoleHelper.requiresApartmentSelection {
+                    ApartmentPickerSection(selectedApartment: $selectedApartment)
+                }
+
                 Section {
                     Picker("Categoria", selection: $category) {
                         ForEach(MaintenanceCategory.allCases, id: \.self) { cat in
@@ -375,7 +380,12 @@ struct AddMaintenanceView: View {
                     Button("Salvar") {
                         saveRequest()
                     }
-                    .disabled(title.isEmpty || requestDescription.isEmpty || isSaving)
+                    .disabled(
+                        title.isEmpty ||
+                        requestDescription.isEmpty ||
+                        isSaving ||
+                        (StaffRoleHelper.requiresApartmentSelection && selectedApartment == nil)
+                    )
                 }
             }
         }
