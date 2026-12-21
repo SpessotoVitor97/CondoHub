@@ -23,11 +23,7 @@ struct ReservationsView: View {
         if let viewModel = viewModel {
             self._viewModel = StateObject(wrappedValue: viewModel)
         } else {
-            let container = DependencyContainer.shared
-            self._viewModel = StateObject(wrappedValue: ReservationsViewModel(
-                reservationRepository: container.reservationRepository,
-                reservationsUseCase: container.reservationsUseCase
-            ))
+            self._viewModel = StateObject(wrappedValue: DependencyContainer.shared.makeReservationsViewModel())
         }
     }
 
@@ -138,8 +134,12 @@ struct ReservationsView: View {
             }
             .sheet(isPresented: $viewModel.showingAddReservation) {
                 AddReservationView(
+                    configuration: viewModel.makeFormConfiguration(),
                     slotsForArea: { area, date in
                         viewModel.getAvailableTimeSlots(for: area, date: date)
+                    },
+                    endSlotsForStart: { area, startTime in
+                        viewModel.getEndTimeOptions(for: area, startTime: startTime)
                     },
                     bookedSlotsForArea: { area, date in
                         await viewModel.getBookedSlots(for: area, date: date)
@@ -330,12 +330,10 @@ struct ReservationDetailView: View {
 // MARK: - Add Reservation View
 struct AddReservationView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var area: ReservationArea = .partyRoom
-    @State private var date = DependencyContainer.shared.isUsingMockData
-        ? (DependencyContainer.shared.demoSessionStore.reservations.first?.date ?? Date())
-        : Date()
-    @State private var startTime = "19:00"
-    @State private var endTime = "23:00"
+    @State private var area: ReservationArea
+    @State private var date: Date
+    @State private var startTime: String
+    @State private var endTime: String
     @State private var isSaving = false
     @State private var isCheckingAvailability = false
     @State private var isAvailable: Bool?
@@ -344,10 +342,32 @@ struct AddReservationView: View {
     @State private var savedReservation: Reservation?
     @State private var selectedApartment: Apartment?
 
-    let slotsForArea: (ReservationArea, Date) -> [String]
-    var bookedSlotsForArea: (ReservationArea, Date) async -> [ReservationBookedSlot] = { _, _ in [] }
-    let checkAvailability: (ReservationArea, Date, String, String) async -> Bool
-    let onSave: (Reservation) async -> Reservation?
+    private let isDemo: Bool
+    private let slotsForArea: (ReservationArea, Date) -> [String]
+    private let endSlotsForStart: (ReservationArea, String) -> [String]
+    private let bookedSlotsForArea: (ReservationArea, Date) async -> [ReservationBookedSlot]
+    private let checkAvailability: (ReservationArea, Date, String, String) async -> Bool
+    private let onSave: (Reservation) async -> Reservation?
+
+    init(
+        configuration: ReservationFormConfiguration,
+        slotsForArea: @escaping (ReservationArea, Date) -> [String],
+        endSlotsForStart: @escaping (ReservationArea, String) -> [String],
+        bookedSlotsForArea: @escaping (ReservationArea, Date) async -> [ReservationBookedSlot],
+        checkAvailability: @escaping (ReservationArea, Date, String, String) async -> Bool,
+        onSave: @escaping (Reservation) async -> Reservation?
+    ) {
+        _area = State(initialValue: configuration.area)
+        _date = State(initialValue: configuration.date)
+        _startTime = State(initialValue: configuration.startTime)
+        _endTime = State(initialValue: configuration.endTime)
+        isDemo = configuration.isDemo
+        self.slotsForArea = slotsForArea
+        self.endSlotsForStart = endSlotsForStart
+        self.bookedSlotsForArea = bookedSlotsForArea
+        self.checkAvailability = checkAvailability
+        self.onSave = onSave
+    }
 
     var body: some View {
         NavigationStack {
@@ -518,7 +538,7 @@ struct AddReservationView: View {
     }
 
     private func confirmationFootnote(for reservation: Reservation) -> String {
-        if DependencyContainer.shared.isUsingMockData {
+        if isDemo {
             return "Esta confirmação é apenas uma demonstração."
         }
         return reservation.status == .confirmed
@@ -531,12 +551,7 @@ struct AddReservationView: View {
     }
 
     private var endTimeOptions: [String] {
-        let closingTime = area.openingHours
-            .split(separator: "-")
-            .last?
-            .trimmingCharacters(in: .whitespaces)
-        return Array(Set(startTimeOptions.filter { $0 > startTime } + [closingTime].compactMap { $0 }))
-            .sorted()
+        endSlotsForStart(area, startTime)
     }
 
     private var canSave: Bool {
