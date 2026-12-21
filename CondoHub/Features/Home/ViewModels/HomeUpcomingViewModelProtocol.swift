@@ -21,7 +21,4 @@ protocol HomeUpcomingViewModelProtocol: ObservableObject {
     
     // MARK: - Public Methods
     func loadUpcomingData() async
-    func showVisitorRegistration()
-    func showReservationCreation()
-    func showMaintenanceRequest()
 }

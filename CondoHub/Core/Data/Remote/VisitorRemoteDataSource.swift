@@ -23,6 +23,6 @@ class VisitorRemoteDataSource: VisitorRemoteDataSourceProtocol {
     
     func fetchVisitors() async throws -> [Visitor] {
         let dtos: [VisitorDTO] = try await remoteDataSource.fetch(from: "visitors")
-        return dtos.map { $0.toModel() }
+        return try dtos.map { try $0.toModel() }
     }
 }

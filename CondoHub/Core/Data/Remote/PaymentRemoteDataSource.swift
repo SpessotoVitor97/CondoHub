@@ -23,6 +23,6 @@ class PaymentRemoteDataSource: PaymentRemoteDataSourceProtocol {
     
     func fetchPayments() async throws -> [Payment] {
         let dtos: [PaymentDTO] = try await remoteDataSource.fetch(from: "payments")
-        return dtos.map { $0.toModel() }
+        return try dtos.map { try $0.toModel() }
     }
 }

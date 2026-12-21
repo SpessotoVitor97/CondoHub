@@ -18,10 +18,9 @@ struct PaymentDTO: Codable {
     let status: PaymentStatus
     let paymentMethod: PaymentMethod?
     
-    func toModel() -> Payment {
-        let dateFormatter = ISO8601DateFormatter()
-        let dueDate = dateFormatter.date(from: self.dueDate) ?? Date()
-        let paidDate = self.paidDate != nil ? dateFormatter.date(from: self.paidDate!) : nil
+    func toModel() throws -> Payment {
+        let dueDate = try DemoDateParser.parseRequired(self.dueDate)
+        let paidDate = try DemoDateParser.parseOptional(self.paidDate)
         
         return Payment(
             id: id,

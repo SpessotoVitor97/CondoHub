@@ -61,12 +61,14 @@ class VisitorsViewModel: VisitorsViewModelProtocol {
         return visitorsUseCase.canAddNewVisitor(from: visitors)
     }
     
-    func addVisitor(_ visitor: Visitor) async {
+    func addVisitor(_ visitor: Visitor) async -> Visitor? {
         do {
             let added = try await visitorRepository.createVisitor(visitor)
-            visitors.append(added)
+            visitors.insert(added, at: 0)
+            return added
         } catch {
             self.error = .dataError("Não foi possível adicionar o visitante")
+            return nil
         }
     }
     

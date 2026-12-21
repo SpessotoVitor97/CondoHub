@@ -19,9 +19,15 @@ struct Card<Content: View>: View {
     var body: some View {
         content
             .padding(padding)
-            .background(Color.cardBackground)
-            .cornerRadius(CornerRadius.lg)
-            .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 4)
+            .background {
+                RoundedRectangle(cornerRadius: CornerRadius.lg, style: .continuous)
+                    .fill(Color.cardBackground)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: CornerRadius.lg, style: .continuous)
+                    .stroke(Color.border, lineWidth: 1)
+            }
+            .shadow(color: Color.text.opacity(0.06), radius: 18, x: 0, y: 8)
     }
 }
 

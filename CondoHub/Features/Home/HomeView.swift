@@ -24,136 +24,212 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if coordinatorViewModel.isLoading {
-                    LoadingView(message: "Carregando...")
+                if coordinatorViewModel.isLoading && !coordinatorViewModel.hasLoaded {
+                    LoadingView(message: "Preparando a visão do seu lar", style: .skeleton)
                         .accessibilityLabel("Carregando dados da tela inicial")
                         .accessibilityHint("Aguarde enquanto as informações são carregadas")
                 } else {
                     ScrollView {
-                        VStack(spacing: Spacing.lg) {
-                            // Header
+                        VStack(alignment: .leading, spacing: Spacing.section) {
                             headerSection
-                                .accessibilityLabel("Informações do apartamento")
-                            
-                            // Important Alert
+                                .padding(.top, Spacing.sm)
+
+                            if let error = coordinatorViewModel.error {
+                                ErrorBanner(error: error) {
+                                    coordinatorViewModel.clearError()
+                                }
+                            }
+
+                            residenceCard
+
                             if let announcement = coordinatorViewModel.announcementsViewModel.importantAnnouncement {
                                 importantAlertCard(announcement)
                                     .accessibilityLabel("Aviso importante: \(announcement.title)")
                                     .accessibilityHint("Toque para ver detalhes do aviso")
                             }
-                            
-                            // Quick Actions
+
                             quickActionsSection
                                 .accessibilityLabel("Ações rápidas")
                                 .accessibilityHint("Acesso rápido a funcionalidades principais")
-                            
-                            // Apartment Summary
-                            apartmentSummarySection
-                            
-                            // Deliveries
+
                             if !coordinatorViewModel.deliveriesViewModel.recentDeliveries.isEmpty {
                                 recentDeliveriesSection
                             }
-                            
-                            // Upcoming
+
                             if !coordinatorViewModel.upcomingViewModel.upcomingItems.isEmpty {
                                 upcomingSection
                             }
-                            
-                            // Announcements
+
                             if !coordinatorViewModel.announcementsViewModel.recentAnnouncements.isEmpty {
                                 announcementsSection
                             }
                         }
-                        .padding(Spacing.md)
+                        .padding(.horizontal, Spacing.page)
+                        .padding(.bottom, Spacing.xxl)
+                    }
+                    .scrollIndicators(.hidden)
+                    .refreshable {
+                        await coordinatorViewModel.loadAllData()
                     }
                 }
             }
-            .navigationTitle("Início")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    notificationButton
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .task {
                 await coordinatorViewModel.loadAllData()
             }
-            .refreshable {
-                await coordinatorViewModel.loadAllData()
-            }
         }
+        .appPageBackground()
         .sheet(item: $coordinatorViewModel.selectedAnnouncement) { announcement in
             AnnouncementDetailView(announcement: announcement)
         }
-        .sheet(isPresented: $coordinatorViewModel.showVisitorSheet) {
-            // Visitor registration sheet
-            EmptyState(imageName: "person.badge.plus", title: "Registro de Visitantes", message: "Funcionalidade em desenvolvimento")
+        .sheet(
+            isPresented: $coordinatorViewModel.showVisitorSheet,
+            onDismiss: refreshDashboard
+        ) {
+            VisitorsView(showsCloseButton: true)
         }
-        .sheet(isPresented: $coordinatorViewModel.showReservationSheet) {
-            // Reservation sheet
-            EmptyState(imageName: "calendar.badge.plus", title: "Reservas", message: "Funcionalidade em desenvolvimento")
+        .sheet(
+            isPresented: $coordinatorViewModel.showReservationSheet,
+            onDismiss: refreshDashboard
+        ) {
+            ReservationsView(showsCloseButton: true)
         }
-        .sheet(isPresented: $coordinatorViewModel.showMaintenanceSheet) {
-            // Maintenance sheet
-            EmptyState(imageName: "wrench", title: "Manutenção", message: "Funcionalidade em desenvolvimento")
+        .sheet(
+            isPresented: $coordinatorViewModel.showMaintenanceSheet,
+            onDismiss: refreshDashboard
+        ) {
+            MaintenanceView(showsCloseButton: true)
         }
-        .sheet(isPresented: $coordinatorViewModel.showDeliverySheet) {
-            // Delivery sheet
-            EmptyState(imageName: "box", title: "Encomendas", message: "Funcionalidade em desenvolvimento")
-        }
-        .sheet(isPresented: $coordinatorViewModel.showPaymentSheet) {
-            // Payment sheet
-            EmptyState(imageName: "creditcard", title: "Pagamentos", message: "Funcionalidade em desenvolvimento")
-        }
-        .sheet(isPresented: $coordinatorViewModel.showConciergeSheet) {
-            // Concierge sheet
-            EmptyState(imageName: "bell", title: "Portaria", message: "Funcionalidade em desenvolvimento")
+        .sheet(
+            isPresented: $coordinatorViewModel.showDeliverySheet,
+            onDismiss: refreshDashboard
+        ) {
+            DeliveriesView(showsCloseButton: true)
         }
         .sheet(isPresented: $coordinatorViewModel.showNotificationSheet) {
-            // Notification sheet
-            EmptyState(imageName: "bell.badge", title: "Notificações", message: "Funcionalidade em desenvolvimento")
+            NotificationsView(showsCloseButton: true)
         }
     }
     
     // MARK: - Header
     private var headerSection: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .center, spacing: Spacing.md) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text("CONDOHUB  /  RESIDÊNCIA")
+                    .font(.caption2.weight(.bold))
+                    .tracking(1.5)
+                    .foregroundColor(.brandPrimary)
+
                 Text(coordinatorViewModel.summaryViewModel.greetingText)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                
+                    .font(.title1)
+                    .foregroundColor(.text)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.82)
+
                 if let apartment = coordinatorViewModel.summaryViewModel.userApartment {
-                    Text("Apartamento \(apartment.number)")
+                    Text("\(apartment.building) · apartamento \(apartment.number)")
                         .font(.subheadline)
                         .foregroundColor(.secondaryText)
+                        .accessibilityIdentifier("home.apartment")
                 }
             }
-            
-            Spacer()
-            
-            // Profile avatar with gradient
-            Button {
-                coordinatorViewModel.summaryViewModel.navigateToProfile()
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(
-                            colors: [Color.brandBlue, Color.brandPurple],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
-                        .frame(width: 50, height: 50)
-                        .shadow(color: Color.brandBlue.opacity(0.3), radius: 8, x: 0, y: 4)
-                    
-                    Image(systemName: "person.fill")
+
+            Spacer(minLength: 0)
+
+            notificationButton
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var residenceCard: some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack {
+                Label("RESUMO DA RESIDÊNCIA", systemImage: "sparkle")
+                    .font(.caption2.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundColor(.white.opacity(0.78))
+
+                Spacer()
+
+                Image(systemName: "building.2.crop.circle.fill")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundColor(.white.opacity(0.7))
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(coordinatorViewModel.summaryViewModel.userApartment?.building ?? "Seu condomínio")
+                    .font(.title2)
+                    .foregroundColor(.white)
+
+                if let apartment = coordinatorViewModel.summaryViewModel.userApartment {
+                    Text("Apartamento \(apartment.number) · \(apartment.floor)º andar")
+                        .font(.subheadline)
+                        .foregroundColor(.white.opacity(0.72))
+                }
+            }
+
+            Rectangle()
+                .fill(Color.white.opacity(0.16))
+                .frame(height: 1)
+
+            HStack(alignment: .bottom, spacing: Spacing.md) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text("SALDO EM ABERTO")
+                        .font(.caption2.weight(.bold))
+                        .tracking(1)
+                        .foregroundColor(.white.opacity(0.68))
+
+                    Text(Formatter.shared.formatCurrency(coordinatorViewModel.summaryViewModel.outstandingBalance))
+                        .font(Typography.data)
                         .foregroundColor(.white)
-                        .font(.title3)
+                        .minimumScaleFactor(0.8)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+
+                VStack(alignment: .trailing, spacing: Spacing.xs) {
+                    Text("EM ANDAMENTO")
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundColor(.white.opacity(0.68))
+
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text("\(coordinatorViewModel.summaryViewModel.activeMaintenanceCount)")
+                            .font(Typography.data)
+                            .foregroundColor(.white)
+                        Text("solicitações")
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.72))
+                    }
                 }
             }
         }
-        .padding(.horizontal, Spacing.sm)
+        .padding(Spacing.lg)
+        .background {
+            GeometryReader { geometry in
+                ZStack(alignment: .topTrailing) {
+                    Color.primaryGradient
+
+                    Circle()
+                        .fill(Color.white.opacity(0.045))
+                        .frame(width: geometry.size.width * 0.8)
+                        .offset(x: geometry.size.width * 0.31, y: -geometry.size.width * 0.34)
+
+                    Circle()
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                        .frame(width: geometry.size.width * 0.53)
+                        .offset(x: geometry.size.width * 0.2, y: -geometry.size.width * 0.16)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: CornerRadius.xl, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CornerRadius.xl, style: .continuous)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        }
+        .shadow(color: Color.brandFill.opacity(0.2), radius: 22, x: 0, y: 12)
     }
     
     // MARK: - Important Alert
@@ -189,15 +265,12 @@ struct HomeView: View {
     // MARK: - Quick Actions
     private var quickActionsSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Ações rápidas")
-                .font(.headline)
-                .foregroundColor(.text)
-                .padding(.horizontal, Spacing.sm)
-            
+            SectionHeader(title: "Acesso rápido", subtitle: "O que você precisa hoje")
+
             LazyVGrid(columns: [
-                GridItem(.flexible()),
-                GridItem(.flexible())
-            ], spacing: Spacing.md) {
+                GridItem(.flexible(), spacing: Spacing.sm),
+                GridItem(.flexible(), spacing: Spacing.sm)
+            ], spacing: Spacing.sm) {
                 QuickActionButton(
                     title: "Registrar visitante",
                     icon: "person.badge.plus",
@@ -205,6 +278,7 @@ struct HomeView: View {
                 ) {
                     coordinatorViewModel.showVisitorRegistration()
                 }
+                .accessibilityIdentifier("home.registerVisitor")
                 
                 QuickActionButton(
                     title: "Reservar área",
@@ -213,6 +287,7 @@ struct HomeView: View {
                 ) {
                     coordinatorViewModel.showReservationCreation()
                 }
+                .accessibilityIdentifier("home.createReservation")
                 
                 QuickActionButton(
                     title: "Manutenção",
@@ -224,74 +299,31 @@ struct HomeView: View {
                 
                 QuickActionButton(
                     title: "Encomendas",
-                    icon: "box",
+                    icon: "cube.box.fill",
                     color: .brandBlue
                 ) {
                     coordinatorViewModel.showDeliveryManagement()
                 }
-                
-                QuickActionButton(
-                    title: "Pagamentos",
-                    icon: "creditcard",
-                    color: .brandGreen
-                ) {
-                    coordinatorViewModel.showPaymentManagement()
-                }
-                
-                QuickActionButton(
-                    title: "Portaria",
-                    icon: "bell",
-                    color: .brandOrange
-                ) {
-                    coordinatorViewModel.showConcierge()
-                }
             }
-            .padding(.horizontal, Spacing.sm)
         }
     }
-    
-    // MARK: - Apartment Summary
-    private var apartmentSummarySection: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                Text("Resumo do apartamento")
-                    .font(.headline)
-                    .foregroundColor(.text)
-                
-                HStack(spacing: Spacing.lg) {
-                    SummaryItem(
-                        title: "Saldo devedor",
-                        value: Formatter.shared.formatCurrency(coordinatorViewModel.summaryViewModel.outstandingBalance),
-                        icon: "creditcard",
-                        color: .brandRed
-                    )
-                    
-                    Divider()
-                        .frame(height: 40)
-                    
-                    SummaryItem(
-                        title: "Manutenção ativa",
-                        value: "\(coordinatorViewModel.summaryViewModel.activeMaintenanceCount)",
-                        icon: "wrench",
-                        color: .brandOrange
-                    )
-                }
-            }
-        }
-        .padding(.horizontal, Spacing.sm)
+
+    private func refreshDashboard() {
+        Task { await coordinatorViewModel.loadAllData() }
     }
     
     // MARK: - Recent Deliveries
     private var recentDeliveriesSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Encomendas recentes")
-                .font(.headline)
-                .foregroundColor(.text)
-                .padding(.horizontal, Spacing.sm)
-            
+            SectionHeader(
+                title: "Encomendas",
+                subtitle: "Suas entregas mais recentes",
+                actionTitle: "Ver tudo",
+                action: coordinatorViewModel.showDeliveryManagement
+            )
+
             ForEach(coordinatorViewModel.deliveriesViewModel.recentDeliveries.prefix(2), id: \.id) { delivery in
                 DeliveryCard(delivery: delivery)
-                    .padding(.horizontal, Spacing.sm)
             }
         }
     }
@@ -299,14 +331,10 @@ struct HomeView: View {
     // MARK: - Upcoming
     private var upcomingSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Próximos")
-                .font(.headline)
-                .foregroundColor(.text)
-                .padding(.horizontal, Spacing.sm)
-            
+            SectionHeader(title: "Na agenda", subtitle: "O que vem pela frente")
+
             ForEach(coordinatorViewModel.upcomingViewModel.upcomingItems.prefix(3), id: \.id) { item in
                 UpcomingCard(item: item)
-                    .padding(.horizontal, Spacing.sm)
             }
         }
     }
@@ -314,14 +342,15 @@ struct HomeView: View {
     // MARK: - Announcements
     private var announcementsSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Anúncios")
-                .font(.headline)
-                .foregroundColor(.text)
-                .padding(.horizontal, Spacing.sm)
-            
+            SectionHeader(title: "Mural", subtitle: "Novidades do condomínio")
+
             ForEach(coordinatorViewModel.announcementsViewModel.recentAnnouncements.prefix(3), id: \.id) { announcement in
-                AnnouncementCard(announcement: announcement)
-                    .padding(.horizontal, Spacing.sm)
+                Button {
+                    coordinatorViewModel.selectAnnouncement(announcement)
+                } label: {
+                    AnnouncementCard(announcement: announcement)
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -331,18 +360,24 @@ struct HomeView: View {
         Button {
             coordinatorViewModel.showNotifications()
         } label: {
-            ZStack {
-                Image(systemName: "bell")
-                    .foregroundColor(.text)
+            ZStack(alignment: .topTrailing) {
+                IconBadge(icon: "bell", color: .brandPrimary, size: 48)
                 
                 if coordinatorViewModel.unreadNotificationCount > 0 {
                     Circle()
                         .fill(Color.brandRed)
-                        .frame(width: 8, height: 8)
-                        .offset(x: 8, y: -8)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.background, lineWidth: 2))
+                        .offset(x: 1, y: 1)
                 }
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            coordinatorViewModel.unreadNotificationCount > 0
+                ? "Notificações, \(coordinatorViewModel.unreadNotificationCount) não lidas"
+                : "Notificações"
+        )
     }
 }
 
@@ -352,42 +387,34 @@ struct QuickActionButton: View {
     let icon: String
     let color: Color
     let action: () -> Void
-    @State private var isPressed = false
-    
     var body: some View {
         Button(action: action) {
-            VStack(spacing: Spacing.sm) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(
-                            colors: [color.opacity(0.2), color.opacity(0.1)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
-                        .frame(width: 60, height: 60)
-                        .shadow(color: color.opacity(0.3), radius: 8, x: 0, y: 4)
-                    
-                    Image(systemName: icon)
-                        .foregroundColor(color)
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                }
-                .scaleEffect(isPressed ? 0.95 : 1.0)
-                
+            HStack(alignment: .center, spacing: Spacing.sm) {
+                IconBadge(icon: icon, color: color, size: 42)
+
                 Text(title)
-                    .font(.caption)
-                    .fontWeight(.medium)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(.text)
-                    .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.tertiaryText)
+            }
+            .padding(Spacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+            .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous)
+                    .stroke(Color.border, lineWidth: 1)
             }
         }
-        .buttonStyle(PlainButtonStyle())
-        .onLongPressGesture(minimumDuration: 0, pressing: { pressing in
-            withAnimation(.easeInOut(duration: 0.1)) {
-                isPressed = pressing
-            }
-        }, perform: {})
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(title)
+        .accessibilityHint("Abre \(title.lowercased())")
     }
 }
 
@@ -417,7 +444,7 @@ struct DeliveryCard: View {
     var body: some View {
         Card {
             HStack(spacing: Spacing.md) {
-                Image(systemName: "box.fill")
+                Image(systemName: "cube.box.fill")
                     .foregroundColor(.brandBlue)
                     .font(.title2)
                 
@@ -480,6 +507,17 @@ struct UpcomingCard: View {
     }
 }
 
+private extension AnnouncementCategory {
+    var tint: Color {
+        switch self {
+        case .important: return .brandRed
+        case .maintenance: return .brandOrange
+        case .community: return .brandBlue
+        case .general: return .gray
+        }
+    }
+}
+
 struct AnnouncementCard: View {
     let announcement: Announcement
     
@@ -487,7 +525,7 @@ struct AnnouncementCard: View {
         Card {
             HStack(spacing: Spacing.md) {
                 Image(systemName: announcement.category.iconName)
-                    .foregroundColor(Color(announcement.category.color))
+                    .foregroundColor(announcement.category.tint)
                     .font(.title2)
                 
                 VStack(alignment: .leading, spacing: 4) {
@@ -524,7 +562,7 @@ struct AnnouncementDetailView: View {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         HStack {
                             Image(systemName: announcement.category.iconName)
-                                .foregroundColor(Color(announcement.category.color))
+                                .foregroundColor(announcement.category.tint)
                                 .font(.title2)
                             
                             Text(announcement.category.displayName)
@@ -560,6 +598,7 @@ struct AnnouncementDetailView: View {
                 }
             }
         }
+        .appPageBackground()
     }
 }
 

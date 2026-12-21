@@ -1,213 +1,203 @@
-//
-//  ProfileView.swift
-//  CondoHub
-//
-//  Created by Vitor Spessoto on 09/09/26.
-//
-
 import SwiftUI
 
 struct ProfileView: View {
     @EnvironmentObject var authService: MockAuthService
-    
-    var body: some View {
-        NavigationStack {
-            List {
-                // User info section
-                Section {
-                    HStack(spacing: Spacing.md) {
-                        Circle()
-                            .fill(Color.secondaryBackground)
-                            .frame(width: 60, height: 60)
-                            .overlay(
-                                Image(systemName: "person.fill")
-                                    .foregroundColor(.secondaryText)
-                                    .font(.title2)
-                            )
-                        
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(authService.currentUser?.name ?? "Morador")
-                                .font(.headline)
-                                .foregroundColor(.text)
-                            
-                            Text(authService.currentUser?.email ?? "")
-                                .font(.caption)
-                                .foregroundColor(.secondaryText)
-                        }
-                    }
-                    .padding(.vertical, Spacing.xs)
-                }
-                
-                // My Apartment
-                Section("Meu apartamento") {
-                    NavigationLink(destination: Text("Apartment Details")) {
-                        HStack {
-                            Image(systemName: "building.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Informações do apartamento")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Household")) {
-                        HStack {
-                            Image(systemName: "person.2.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Moradores")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Vehicles")) {
-                        HStack {
-                            Image(systemName: "car.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Veículos")
-                                .foregroundColor(.text)
-                        }
-                    }
-                }
-                
-                // Settings
-                Section("Configurações") {
-                    NavigationLink(destination: Text("Notifications")) {
-                        HStack {
-                            Image(systemName: "bell.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Notificações")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Language")) {
-                        HStack {
-                            Image(systemName: "globe")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Idioma")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Appearance")) {
-                        HStack {
-                            Image(systemName: "paintbrush.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Aparência")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Privacy")) {
-                        HStack {
-                            Image(systemName: "hand.raised.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Privacidade")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Security")) {
-                        HStack {
-                            Image(systemName: "lock.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Segurança")
-                                .foregroundColor(.text)
-                        }
-                    }
-                }
-                
-                // Support
-                Section("Suporte") {
-                    NavigationLink(destination: Text("Help Center")) {
-                        HStack {
-                            Image(systemName: "questionmark.circle.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Central de ajuda")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Contact Concierge")) {
-                        HStack {
-                            Image(systemName: "phone.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Contatar portaria")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Report Problem")) {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Reportar problema")
-                                .foregroundColor(.text)
-                        }
-                    }
-                }
-                
-                // Account
-                Section("Conta") {
-                    NavigationLink(destination: Text("Terms")) {
-                        HStack {
-                            Image(systemName: "doc.text.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Termos de uso")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    NavigationLink(destination: Text("Privacy Policy")) {
-                        HStack {
-                            Image(systemName: "hand.raised.fill")
-                                .foregroundColor(.brandBlue)
-                                .frame(width: 30)
-                            
-                            Text("Política de privacidade")
-                                .foregroundColor(.text)
-                        }
-                    }
-                    
-                    Button(action: handleSignOut) {
-                        HStack {
-                            Image(systemName: "arrow.right.square.fill")
-                                .foregroundColor(.brandRed)
-                                .frame(width: 30)
-                            
-                            Text("Sair")
-                                .foregroundColor(.brandRed)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Perfil")
+    @StateObject private var viewModel: ProfileViewModel
+    @State private var showingResetConfirmation = false
+
+    init(viewModel: ProfileViewModel? = nil) {
+        if let viewModel {
+            self._viewModel = StateObject(wrappedValue: viewModel)
+        } else {
+            let container = DependencyContainer.shared
+            self._viewModel = StateObject(
+                wrappedValue: ProfileViewModel(apartmentRepository: container.apartmentRepository)
+            )
         }
     }
-    
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.section) {
+                    profileHeader
+
+                    Card {
+                        VStack(alignment: .leading, spacing: Spacing.md) {
+                            SectionHeader(title: "Meu apartamento", eyebrow: "RESIDÊNCIA")
+
+                            if let apartment = viewModel.apartment {
+                                profileDetail("building.2.fill", "\(apartment.building) · Apartamento \(apartment.number)")
+                                profileDetail("stairs", "Andar \(apartment.floor)")
+
+                                if !apartment.parkingSpaces.isEmpty {
+                                    profileDetail("car.fill", "Vagas \(apartment.parkingSpaces.joined(separator: ", "))")
+                                }
+                                if let storageUnit = apartment.storageUnit {
+                                    profileDetail("shippingbox.fill", "Depósito \(storageUnit)")
+                                }
+
+                                if let members = apartment.householdMembers, !members.isEmpty {
+                                    Divider().overlay(Color.border)
+                                    Text("MORADORES")
+                                        .font(.caption2.weight(.bold))
+                                        .tracking(1)
+                                        .foregroundColor(.secondaryText)
+                                    ForEach(members, id: \.id) { member in
+                                        profileDetail("person.fill", "\(member.name) · \(member.relationship)")
+                                    }
+                                }
+
+                                if let vehicles = apartment.vehicles, !vehicles.isEmpty {
+                                    Divider().overlay(Color.border)
+                                    Text("VEÍCULOS")
+                                        .font(.caption2.weight(.bold))
+                                        .tracking(1)
+                                        .foregroundColor(.secondaryText)
+                                    ForEach(vehicles, id: \.id) { vehicle in
+                                        profileDetail("car.fill", "\(vehicle.model) · \(vehicle.licensePlate)")
+                                    }
+                                }
+
+                                if let pets = apartment.pets, !pets.isEmpty {
+                                    Divider().overlay(Color.border)
+                                    Text("PETS")
+                                        .font(.caption2.weight(.bold))
+                                        .tracking(1)
+                                        .foregroundColor(.secondaryText)
+                                    ForEach(pets, id: \.id) { pet in
+                                        profileDetail("pawprint.fill", "\(pet.name) · \(pet.species)")
+                                    }
+                                }
+                            } else if viewModel.isLoading {
+                                ProgressView("Carregando apartamento…")
+                                    .tint(.brandPrimary)
+                                    .font(.subheadline)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else if let error = viewModel.error {
+                                ErrorView(error: error, onRetry: {
+                                    Task { await viewModel.loadApartment(for: authService.currentUser) }
+                                })
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: Spacing.md) {
+                        SectionHeader(title: "Sessão de demonstração", subtitle: "Os dados ficam apenas neste dispositivo.")
+
+                        Button {
+                            showingResetConfirmation = true
+                        } label: {
+                            HStack(spacing: Spacing.md) {
+                                IconBadge(icon: "arrow.counterclockwise", color: .brandPrimary, size: 44)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Reiniciar demonstração")
+                                        .font(.headline)
+                                        .foregroundColor(.text)
+                                    Text("Voltar aos dados de exemplo")
+                                        .font(.caption)
+                                        .foregroundColor(.secondaryText)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundColor(.tertiaryText)
+                            }
+                            .padding(Spacing.md)
+                            .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous)
+                                    .stroke(Color.border, lineWidth: 1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button(role: .destructive, action: handleSignOut) {
+                        Label("Sair da conta", systemImage: "arrow.right.square.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .foregroundColor(.brandRed)
+                            .background(Color.brandRed.opacity(0.09), in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("profile.signOut")
+                }
+                .padding(.horizontal, Spacing.page)
+                .padding(.top, Spacing.md)
+                .padding(.bottom, Spacing.xxl)
+            }
+            .scrollIndicators(.hidden)
+            .navigationTitle("Perfil")
+            .navigationBarTitleDisplayMode(.large)
+            .task(id: authService.currentUser?.id) {
+                await viewModel.loadApartment(for: authService.currentUser)
+            }
+            .alert("Reiniciar demonstração?", isPresented: $showingResetConfirmation) {
+                Button("Cancelar", role: .cancel) {}
+                Button("Reiniciar", role: .destructive, action: resetDemo)
+            } message: {
+                Text("Os dados de exemplo serão restaurados ao estado inicial.")
+            }
+        }
+        .appPageBackground()
+    }
+
+    private var profileHeader: some View {
+        HStack(spacing: Spacing.md) {
+            ZStack {
+                Circle()
+                    .fill(Color.primaryGradient)
+                    .frame(width: 74, height: 74)
+
+                Text(initials)
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(.white)
+            }
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(authService.currentUser?.name ?? "Morador")
+                    .font(.title3)
+                    .foregroundColor(.text)
+                Text(authService.currentUser?.email ?? "")
+                    .font(.subheadline)
+                    .foregroundColor(.secondaryText)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, Spacing.sm)
+    }
+
+    private var initials: String {
+        let parts = (authService.currentUser?.name ?? "Morador")
+            .split(whereSeparator: \.isWhitespace)
+        return parts.prefix(2).map { String($0.prefix(1)) }.joined()
+    }
+
+    private func profileDetail(_ icon: String, _ value: String) -> some View {
+        HStack(spacing: Spacing.sm) {
+            Image(systemName: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.brandPrimary)
+                .frame(width: 22)
+            Text(value)
+                .font(.subheadline)
+                .foregroundColor(.text)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func resetDemo() {
+        let container = DependencyContainer.shared
+        container.resetDemoSession()
+        Task {
+            await viewModel.loadApartment(for: authService.currentUser)
+            await container.homeCoordinatorViewModel.loadAllData()
+        }
+    }
+
     private func handleSignOut() {
         Task {
             try? await authService.signOut()

@@ -8,15 +8,18 @@
 import SwiftUI
 
 struct ReservationsView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: ReservationsViewModel
     @State private var selectedTab: ReservationTab = .upcoming
-    
+    private let showsCloseButton: Bool
+
     enum ReservationTab: String, CaseIterable {
         case upcoming = "Próximas"
         case history = "Histórico"
     }
-    
-    init(viewModel: ReservationsViewModel? = nil) {
+
+    init(viewModel: ReservationsViewModel? = nil, showsCloseButton: Bool = false) {
+        self.showsCloseButton = showsCloseButton
         if let viewModel = viewModel {
             self._viewModel = StateObject(wrappedValue: viewModel)
         } else {
@@ -27,65 +30,101 @@ struct ReservationsView: View {
             ))
         }
     }
-    
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Tab selector
-                Picker("Tab", selection: $selectedTab) {
-                    ForEach(ReservationTab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.md)
-                .padding(.top, Spacing.sm)
-                
+                FilterTabs(
+                    title: "Reservas",
+                    options: ReservationTab.allCases,
+                    selection: $selectedTab,
+                    label: { $0.rawValue }
+                )
+                .padding(.horizontal, Spacing.page)
+                .padding(.top, 0)
+                .padding(.bottom, Spacing.sm)
+
                 // Content
-                Group {
-                    if viewModel.isLoading {
-                        LoadingView(message: "Carregando reservas...")
-                    } else if filteredReservations.isEmpty {
-                        EmptyState(
-                            imageName: "calendar",
-                            title: "Nenhuma reserva",
-                            message: selectedTab == .upcoming 
-                                ? "Você não tem reservas agendadas." 
-                                : "Não há histórico de reservas."
-                        )
-                    } else {
-                        List {
-                            ForEach(filteredReservations, id: \.id) { reservation in
-                                ReservationRow(reservation: reservation)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture {
-                                        viewModel.selectReservation(reservation)
-                                    }
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        if reservation.status == .pending || reservation.status == .confirmed {
-                                            Button(role: .destructive) {
-                                                viewModel.reservationToDelete = reservation
-                                                viewModel.showingDeleteAlert = true
+                ScrollView {
+                    Group {
+                        if viewModel.isLoading {
+                            LoadingView(message: "Carregando reservas...")
+                        } else if let error = viewModel.error {
+                            ErrorView(
+                                error: error,
+                                onRetry: {
+                                    Task { await viewModel.loadReservations() }
+                                }
+                            )
+                        } else if filteredReservations.isEmpty {
+                            if selectedTab == .upcoming {
+                                EmptyState.noReservations {
+                                    viewModel.showingAddReservation = true
+                                }
+                            } else {
+                                EmptyState(
+                                    imageName: "calendar",
+                                    title: "Sem histórico",
+                                    message: "Você ainda não fez nenhuma reserva.",
+                                    color: .brandBlue
+                                )
+                            }
+                        } else {
+                            VStack(spacing: Spacing.sm) {
+                                ForEach(filteredReservations, id: \.id) { reservation in
+                                    Card(padding: Spacing.md) {
+                                        VStack(spacing: Spacing.sm) {
+                                            Button {
+                                                viewModel.selectReservation(reservation)
                                             } label: {
-                                                Label("Cancelar", systemImage: "xmark")
+                                                ReservationRow(reservation: reservation)
+                                                    .contentShape(Rectangle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityIdentifier("reservations.row")
+
+                                            if selectedTab == .upcoming {
+                                                Button(role: .destructive) {
+                                                    viewModel.reservationToDelete = reservation
+                                                    viewModel.showingDeleteAlert = true
+                                                } label: {
+                                                    Label("Cancelar reserva", systemImage: "xmark")
+                                                        .font(.subheadline.weight(.semibold))
+                                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                                        .foregroundColor(.brandRed)
+                                                        .background(Color.brandRed.opacity(0.09), in: RoundedRectangle(cornerRadius: CornerRadius.sm, style: .continuous))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("reservations.cancel")
                                             }
                                         }
                                     }
+                                }
                             }
+                            .padding(.horizontal, Spacing.page)
+                            .padding(.vertical, Spacing.sm)
                         }
-                        .listStyle(.plain)
                     }
                 }
             }
             .navigationTitle("Reservas")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Fechar") { dismiss() }
+                            .accessibilityIdentifier("feature.close")
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         viewModel.showingAddReservation = true
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityLabel("Adicionar reserva")
+                    .accessibilityIdentifier("reservations.add")
                 }
             }
             .task {
@@ -98,11 +137,22 @@ struct ReservationsView: View {
                 ReservationDetailView(reservation: reservation)
             }
             .sheet(isPresented: $viewModel.showingAddReservation) {
-                AddReservationView { newReservation in
-                    Task {
-                        await viewModel.addReservation(newReservation)
+                AddReservationView(
+                    slotsForArea: { area, date in
+                        viewModel.getAvailableTimeSlots(for: area, date: date)
+                    },
+                    checkAvailability: { area, date, startTime, endTime in
+                        await viewModel.checkAvailability(
+                            for: area,
+                            date: date,
+                            startTime: startTime,
+                            endTime: endTime
+                        )
+                    },
+                    onSave: { reservation in
+                        await viewModel.addReservation(reservation)
                     }
-                }
+                )
             }
             .alert("Cancelar reserva", isPresented: $viewModel.showingDeleteAlert) {
                 Button("Cancelar", role: .cancel) { }
@@ -115,17 +165,13 @@ struct ReservationsView: View {
                 Text("Tem certeza que deseja cancelar esta reserva?")
             }
         }
+        .appPageBackground()
     }
-    
+
     private var filteredReservations: [Reservation] {
-        let now = Date()
         switch selectedTab {
-        case .upcoming:
-            return viewModel.reservations.filter { $0.date >= now && $0.status != .cancelled }
-                .sorted { $0.date < $1.date }
-        case .history:
-            return viewModel.reservations.filter { $0.date < now || $0.status == .cancelled }
-                .sorted { $0.date > $1.date }
+        case .upcoming: return viewModel.getUpcomingReservations()
+        case .history: return viewModel.getReservationHistory()
         }
     }
 }
@@ -133,7 +179,7 @@ struct ReservationsView: View {
 // MARK: - Reservation Row
 struct ReservationRow: View {
     let reservation: Reservation
-    
+
     var body: some View {
         HStack(spacing: Spacing.md) {
             // Icon
@@ -141,35 +187,35 @@ struct ReservationRow: View {
                 Circle()
                     .fill(statusColor.opacity(0.15))
                     .frame(width: 50, height: 50)
-                
+
                 Image(systemName: reservation.area.iconName)
                     .foregroundColor(statusColor)
                     .font(.title3)
             }
-            
+
             // Info
             VStack(alignment: .leading, spacing: 4) {
                 Text(reservation.area.displayName)
                     .font(.headline)
                     .foregroundColor(.text)
-                
+
                 Text(Formatter.shared.formatDate(reservation.date))
                     .font(.caption)
                     .foregroundColor(.secondaryText)
-                
+
                 Text("\(reservation.startTime) - \(reservation.endTime)")
                     .font(.caption)
                     .foregroundColor(.secondaryText)
             }
-            
+
             Spacer()
-            
+
             // Status
             StatusBadge(text: reservation.status.displayName, color: statusBadgeColor)
         }
         .padding(.vertical, Spacing.sm)
     }
-    
+
     private var statusColor: Color {
         switch reservation.status {
         case .pending: return Color(red: 1.0, green: 0.58, blue: 0.0)
@@ -178,7 +224,7 @@ struct ReservationRow: View {
         case .completed: return Color(red: 0.6, green: 0.6, blue: 0.6)
         }
     }
-    
+
     private var statusBadgeColor: StatusBadge.StatusColor {
         switch reservation.status {
         case .pending: return .warning
@@ -193,7 +239,7 @@ struct ReservationRow: View {
 struct ReservationDetailView: View {
     let reservation: Reservation
     @Environment(\.dismiss) private var dismiss
-    
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -204,22 +250,22 @@ struct ReservationDetailView: View {
                             Circle()
                                 .fill(statusColor.opacity(0.15))
                                 .frame(width: 80, height: 80)
-                            
+
                             Image(systemName: reservation.area.iconName)
                                 .foregroundColor(statusColor)
                                 .font(.largeTitle)
                         }
-                        
+
                         Text(reservation.area.displayName)
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(.text)
-                        
+
                         StatusBadge(text: reservation.status.displayName, color: statusBadgeColor)
                     }
-                    
+
                     Divider()
-                    
+
                     // Details
                     VStack(spacing: Spacing.md) {
                         DetailRow(label: "Área", value: reservation.area.displayName)
@@ -228,21 +274,21 @@ struct ReservationDetailView: View {
                         DetailRow(label: "Código", value: reservation.reservationCode)
                         DetailRow(label: "Taxa", value: Formatter.shared.formatCurrency(reservation.fee))
                     }
-                    
+
                     Divider()
-                    
+
                     // Area info
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         Text("Informações da área")
                             .font(.headline)
                             .foregroundColor(.text)
-                        
+
                         VStack(alignment: .leading, spacing: 4) {
                             DetailRow(label: "Capacidade", value: "\(reservation.area.capacity) pessoas")
                             DetailRow(label: "Horário", value: reservation.area.openingHours)
                         }
                     }
-                    
+
                     Spacer()
                 }
                 .padding(Spacing.md)
@@ -258,7 +304,7 @@ struct ReservationDetailView: View {
             }
         }
     }
-    
+
     private var statusColor: Color {
         switch reservation.status {
         case .pending: return Color(red: 1.0, green: 0.58, blue: 0.0)
@@ -267,7 +313,7 @@ struct ReservationDetailView: View {
         case .completed: return Color(red: 0.6, green: 0.6, blue: 0.6)
         }
     }
-    
+
     private var statusBadgeColor: StatusBadge.StatusColor {
         switch reservation.status {
         case .pending: return .warning
@@ -282,108 +328,235 @@ struct ReservationDetailView: View {
 struct AddReservationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var area: ReservationArea = .partyRoom
-    @State private var date = Date()
+    @State private var date = DependencyContainer.shared.demoSessionStore.reservations.first?.date ?? Date()
     @State private var startTime = "19:00"
     @State private var endTime = "23:00"
     @State private var isSaving = false
-    
-    let onSave: (Reservation) -> Void
-    
+    @State private var isCheckingAvailability = false
+    @State private var isAvailable: Bool?
+    @State private var saveError: String?
+    @State private var savedReservation: Reservation?
+
+    let slotsForArea: (ReservationArea, Date) -> [String]
+    let checkAvailability: (ReservationArea, Date, String, String) async -> Bool
+    let onSave: (Reservation) async -> Reservation?
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker("Área", selection: $area) {
-                        ForEach(ReservationArea.allCases, id: \.self) { ar in
-                            Text(ar.displayName).tag(ar)
-                        }
-                    }
-                } header: {
-                    Text("Informações básicas")
-                }
-                
-                Section {
-                    DatePicker("Data", selection: $date, displayedComponents: .date)
-                    
-                    Picker("Horário início", selection: $startTime) {
-                        ForEach(timeOptions, id: \.self) { time in
-                            Text(time).tag(time)
-                        }
-                    }
-                    
-                    Picker("Horário fim", selection: $endTime) {
-                        ForEach(timeOptions, id: \.self) { time in
-                            Text(time).tag(time)
-                        }
-                    }
-                } header: {
-                    Text("Horário")
-                }
-                
-                Section {
-                    VStack(alignment: .leading, spacing: Spacing.sm) {
-                        Text("Taxa: \(Formatter.shared.formatCurrency(area.fee))")
-                            .font(.caption)
-                            .foregroundColor(.secondaryText)
-                        
-                        Text("Capacidade: \(area.capacity) pessoas")
-                            .font(.caption)
-                            .foregroundColor(.secondaryText)
-                        
-                        Text("Horário disponível: \(area.openingHours)")
-                            .font(.caption)
-                            .foregroundColor(.secondaryText)
-                    }
-                } header: {
-                    Text("Informações da área")
+            Group {
+                if let savedReservation {
+                    reservationConfirmation(savedReservation)
+                } else {
+                    reservationForm
                 }
             }
-            .navigationTitle("Nova reserva")
+            .navigationTitle(savedReservation == nil ? "Nova reserva" : "Reserva confirmada")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancelar") {
-                        dismiss()
+                if savedReservation == nil {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Cancelar") { dismiss() }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("Salvar") { saveReservation() }
+                            .disabled(!canSave)
+                            .accessibilityIdentifier("reservation.save")
                     }
                 }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Salvar") {
-                        saveReservation()
+            }
+            .task {
+                normalizeTimeSelection()
+                await refreshAvailability()
+            }
+            .onChange(of: area) { _, _ in selectionChanged() }
+            .onChange(of: date) { _, _ in selectionChanged() }
+            .onChange(of: startTime) { _, _ in selectionChanged() }
+            .onChange(of: endTime) { _, _ in selectionChanged() }
+        }
+    }
+
+    private var reservationForm: some View {
+        Form {
+            Section {
+                Picker("Área", selection: $area) {
+                    ForEach(ReservationArea.allCases, id: \.self) { option in
+                        Text(option.displayName).tag(option)
                     }
-                    .disabled(isSaving)
                 }
+            } header: {
+                Text("Informações básicas")
+            }
+
+            Section {
+                DatePicker(
+                    "Data",
+                    selection: $date,
+                    in: Calendar.current.startOfDay(for: Date())...,
+                    displayedComponents: .date
+                )
+                .accessibilityIdentifier("reservation.date")
+
+                if startTimeOptions.isEmpty {
+                    Text("Não há horários disponíveis para esta área.")
+                        .foregroundColor(.secondaryText)
+                } else {
+                    Picker("Horário início", selection: $startTime) {
+                        ForEach(startTimeOptions, id: \.self) { time in
+                            Text(time).tag(time)
+                        }
+                    }
+                    .accessibilityIdentifier("reservation.startTime")
+                    Picker("Horário fim", selection: $endTime) {
+                        ForEach(endTimeOptions, id: \.self) { time in
+                            Text(time).tag(time)
+                        }
+                    }
+                    .accessibilityIdentifier("reservation.endTime")
+                }
+            } header: {
+                Text("Horário")
+            }
+
+            Section {
+                if isCheckingAvailability {
+                    ProgressView("Verificando horário...")
+                } else if isAvailable == true {
+                    Label("Horário disponível", systemImage: "checkmark.circle.fill")
+                        .foregroundColor(.brandGreen)
+                } else if isAvailable == false {
+                    Label("Horário indisponível", systemImage: "xmark.circle.fill")
+                        .foregroundColor(.brandRed)
+                        .accessibilityIdentifier("reservation.availability")
+                }
+
+                Text("Taxa: \(Formatter.shared.formatCurrency(area.fee))")
+                    .font(.caption)
+                    .foregroundColor(.secondaryText)
+                Text("Capacidade: \(area.capacity) pessoas")
+                    .font(.caption)
+                    .foregroundColor(.secondaryText)
+                Text("Horário da área: \(area.openingHours)")
+                    .font(.caption)
+                    .foregroundColor(.secondaryText)
+
+                if let saveError {
+                    Text(saveError)
+                        .font(.footnote)
+                        .foregroundColor(.brandRed)
+                }
+            } header: {
+                Text("Disponibilidade")
             }
         }
     }
-    
-    private var timeOptions: [String] {
-        var options: [String] = []
-        for hour in 6...23 {
-            options.append(String(format: "%02d:00", hour))
-            options.append(String(format: "%02d:30", hour))
+
+    private func reservationConfirmation(_ reservation: Reservation) -> some View {
+        VStack(spacing: Spacing.lg) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 52))
+                .foregroundColor(.brandGreen)
+                .accessibilityHidden(true)
+            Text(reservation.area.displayName)
+                .font(.title2)
+                .fontWeight(.bold)
+            Text("\(Formatter.shared.formatDate(reservation.date)) · \(reservation.startTime)–\(reservation.endTime)")
+                .font(.subheadline)
+                .foregroundColor(.secondaryText)
+                .multilineTextAlignment(.center)
+            Card {
+                VStack(spacing: Spacing.sm) {
+                    Text("Código demonstrativo")
+                        .font(.caption)
+                        .foregroundColor(.secondaryText)
+                    Text(reservation.reservationCode)
+                        .font(.system(.title3, design: .monospaced))
+                        .fontWeight(.bold)
+                        .accessibilityIdentifier("reservation.code")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            Text("Esta confirmação é apenas uma demonstração.")
+                .font(.footnote)
+                .foregroundColor(.secondaryText)
+            PrimaryButton(title: "Concluir", action: { dismiss() })
         }
-        return options
+        .padding(Spacing.lg)
     }
-    
+
+    private var startTimeOptions: [String] {
+        slotsForArea(area, date)
+    }
+
+    private var endTimeOptions: [String] {
+        let closingTime = area.openingHours
+            .split(separator: "-")
+            .last?
+            .trimmingCharacters(in: .whitespaces)
+        return Array(Set(startTimeOptions.filter { $0 > startTime } + [closingTime].compactMap { $0 }))
+            .sorted()
+    }
+
+    private var canSave: Bool {
+        !isSaving && !isCheckingAvailability &&
+        isAvailable == true && !startTimeOptions.isEmpty && startTime < endTime
+    }
+
+    private func selectionChanged() {
+        normalizeTimeSelection()
+        isAvailable = nil
+        saveError = nil
+        Task { await refreshAvailability() }
+    }
+
+    private func normalizeTimeSelection() {
+        guard let first = startTimeOptions.first else {
+            isAvailable = false
+            return
+        }
+        if !startTimeOptions.contains(startTime) {
+            startTime = first
+        }
+        if !endTimeOptions.contains(endTime) {
+            endTime = endTimeOptions.first ?? startTime
+        }
+    }
+
+    private func refreshAvailability() async {
+        guard startTime < endTime, !startTimeOptions.isEmpty else {
+            isAvailable = false
+            return
+        }
+        isCheckingAvailability = true
+        isAvailable = await checkAvailability(area, date, startTime, endTime)
+        isCheckingAvailability = false
+        if isAvailable == false {
+            saveError = "Escolha outro horário ou outra data."
+        }
+    }
+
     private func saveReservation() {
+        guard canSave else { return }
         isSaving = true
-        
+        saveError = nil
+
         let reservation = Reservation(
             area: area,
             date: date,
             startTime: startTime,
             endTime: endTime,
-            status: .pending,
+            status: .confirmed,
             reservationCode: "",
             fee: area.fee
         )
-        
-        Task {
-            await MainActor.run {
-                onSave(reservation)
-                dismiss()
+
+        Task { @MainActor in
+            if let addedReservation = await onSave(reservation) {
+                savedReservation = addedReservation
+            } else {
+                isAvailable = false
+                saveError = "O horário acabou de ser reservado. Escolha outro horário."
             }
+            isSaving = false
         }
     }
 }

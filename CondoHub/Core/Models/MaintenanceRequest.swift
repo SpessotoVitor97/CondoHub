@@ -24,11 +24,10 @@ struct MaintenanceRequestDTO: Codable {
     let photos: [String]
     let notes: String?
     
-    func toModel() -> MaintenanceRequest {
-        let dateFormatter = ISO8601DateFormatter()
-        let requestDate = dateFormatter.date(from: self.requestDate) ?? Date()
-        let scheduledDate = self.scheduledDate != nil ? dateFormatter.date(from: self.scheduledDate!) : nil
-        let completedDate = self.completedDate != nil ? dateFormatter.date(from: self.completedDate!) : nil
+    func toModel() throws -> MaintenanceRequest {
+        let requestDate = try DemoDateParser.parseRequired(self.requestDate)
+        let scheduledDate = try DemoDateParser.parseOptional(self.scheduledDate)
+        _ = try DemoDateParser.parseOptional(self.completedDate)
         
         // Map category
         let maintenanceCategory: MaintenanceCategory

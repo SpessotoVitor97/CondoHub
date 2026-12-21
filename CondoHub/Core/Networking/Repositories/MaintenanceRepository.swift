@@ -18,46 +18,74 @@ protocol MaintenanceRepositoryProtocol {
 
 class MockMaintenanceRepository: MaintenanceRepositoryProtocol {
     private let remoteDataSource: MaintenanceRemoteDataSourceProtocol
+    private let demoSessionStore: DemoSessionStore?
     private var localRequests: [MaintenanceRequest] = []
+    private var hasLoaded = false
     
-    init(remoteDataSource: MaintenanceRemoteDataSourceProtocol = MaintenanceRemoteDataSource()) {
+    init(
+        remoteDataSource: MaintenanceRemoteDataSourceProtocol = MaintenanceRemoteDataSource(),
+        demoSessionStore: DemoSessionStore? = nil
+    ) {
         self.remoteDataSource = remoteDataSource
+        self.demoSessionStore = demoSessionStore
     }
     
     func getMaintenanceRequests() async throws -> [MaintenanceRequest] {
-        let remoteRequests = try await remoteDataSource.fetchMaintenanceRequests()
-        localRequests = remoteRequests
+        if let demoSessionStore {
+            return demoSessionStore.maintenanceRequests
+        }
+        if !hasLoaded {
+            localRequests = try await remoteDataSource.fetchMaintenanceRequests()
+            hasLoaded = true
+        }
         return localRequests
     }
     
     func getMaintenanceRequest(id: UUID) async throws -> MaintenanceRequest {
-        guard let request = localRequests.first(where: { $0.id == id }) else {
+        let requests = try await getMaintenanceRequests()
+        guard let request = requests.first(where: { $0.id == id }) else {
             throw NSError(domain: "MaintenanceRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Maintenance request not found"])
         }
         return request
     }
     
     func createMaintenanceRequest(_ request: MaintenanceRequest) async throws -> MaintenanceRequest {
-        localRequests.append(request)
+        _ = try await getMaintenanceRequests()
+        if let demoSessionStore {
+            demoSessionStore.maintenanceRequests.insert(request, at: 0)
+        } else {
+            localRequests.insert(request, at: 0)
+        }
         return request
     }
     
     func updateMaintenanceRequest(_ request: MaintenanceRequest) async throws -> MaintenanceRequest {
-        guard let index = localRequests.firstIndex(where: { $0.id == request.id }) else {
+        let requests = try await getMaintenanceRequests()
+        guard let index = requests.firstIndex(where: { $0.id == request.id }) else {
             throw NSError(domain: "MaintenanceRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Maintenance request not found"])
         }
-        localRequests[index] = request
+        if let demoSessionStore {
+            demoSessionStore.maintenanceRequests[index] = request
+        } else {
+            localRequests[index] = request
+        }
         return request
     }
     
     func cancelMaintenanceRequest(id: UUID) async throws {
-        guard let index = localRequests.firstIndex(where: { $0.id == id }) else {
+        let requests = try await getMaintenanceRequests()
+        guard let index = requests.firstIndex(where: { $0.id == id }) else {
             throw NSError(domain: "MaintenanceRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Maintenance request not found"])
         }
-        localRequests[index].status = .cancelled
+        if let demoSessionStore {
+            demoSessionStore.maintenanceRequests[index].status = .cancelled
+        } else {
+            localRequests[index].status = .cancelled
+        }
     }
     
     func getActiveRequests() async throws -> [MaintenanceRequest] {
-        return localRequests.filter { $0.status != .completed && $0.status != .cancelled }
+        let requests = try await getMaintenanceRequests()
+        return requests.filter { $0.status != .completed && $0.status != .cancelled }
     }
 }

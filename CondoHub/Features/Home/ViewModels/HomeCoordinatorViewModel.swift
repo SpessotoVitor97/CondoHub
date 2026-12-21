@@ -15,6 +15,7 @@ import Combine
 class HomeCoordinatorViewModel: HomeCoordinatorViewModelProtocol {
     // MARK: - Published Properties
     @Published var isLoading = false
+    @Published private(set) var hasLoaded = false
     @Published var unreadNotificationCount: Int = 0
     @Published var selectedAnnouncement: Announcement?
     @Published var error: AppError?
@@ -24,8 +25,6 @@ class HomeCoordinatorViewModel: HomeCoordinatorViewModelProtocol {
     @Published var showReservationSheet = false
     @Published var showMaintenanceSheet = false
     @Published var showDeliverySheet = false
-    @Published var showPaymentSheet = false
-    @Published var showConciergeSheet = false
     @Published var showNotificationSheet = false
     
     // MARK: - Section ViewModels
@@ -57,7 +56,12 @@ class HomeCoordinatorViewModel: HomeCoordinatorViewModelProtocol {
     
     // MARK: - Public Methods
     func loadAllData() async {
+        guard !isLoading else { return }
         isLoading = true
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         error = nil
         
         // Load all section data in parallel
@@ -73,7 +77,11 @@ class HomeCoordinatorViewModel: HomeCoordinatorViewModelProtocol {
         await announcementsTask
         await notificationsTask
         
-        isLoading = false
+        error = summaryViewModel.error
+            ?? deliveriesViewModel.error
+            ?? upcomingViewModel.error
+            ?? announcementsViewModel.error
+            ?? error
     }
     
     private func loadNotifications() async {
@@ -87,31 +95,19 @@ class HomeCoordinatorViewModel: HomeCoordinatorViewModelProtocol {
     
     // MARK: - Action Methods (delegated to section ViewModels)
     func showVisitorRegistration() {
-        upcomingViewModel.showVisitorRegistration()
         showVisitorSheet = true
     }
     
     func showReservationCreation() {
-        upcomingViewModel.showReservationCreation()
         showReservationSheet = true
     }
     
     func showMaintenanceRequest() {
-        upcomingViewModel.showMaintenanceRequest()
         showMaintenanceSheet = true
     }
     
     func showDeliveryManagement() {
-        deliveriesViewModel.showDeliveryManagement()
         showDeliverySheet = true
-    }
-    
-    func showPaymentManagement() {
-        showPaymentSheet = true
-    }
-    
-    func showConcierge() {
-        showConciergeSheet = true
     }
     
     func showNotifications() {

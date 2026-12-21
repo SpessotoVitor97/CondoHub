@@ -8,15 +8,18 @@
 import SwiftUI
 
 struct MaintenanceView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: MaintenanceViewModel
     @State private var selectedTab: MaintenanceTab = .active
+    private let showsCloseButton: Bool
     
     enum MaintenanceTab: String, CaseIterable {
         case active = "Ativas"
         case history = "Histórico"
     }
     
-    init(viewModel: MaintenanceViewModel? = nil) {
+    init(viewModel: MaintenanceViewModel? = nil, showsCloseButton: Bool = false) {
+        self.showsCloseButton = showsCloseButton
         if let viewModel = viewModel {
             self._viewModel = StateObject(wrappedValue: viewModel)
         } else {
@@ -32,19 +35,26 @@ struct MaintenanceView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Tab selector
-                Picker("Tab", selection: $selectedTab) {
-                    ForEach(MaintenanceTab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.md)
+                FilterTabs(
+                    title: "Manutenção",
+                    options: MaintenanceTab.allCases,
+                    selection: $selectedTab,
+                    label: { $0.rawValue }
+                )
+                .padding(.horizontal, Spacing.page)
                 .padding(.top, Spacing.sm)
                 
                 // Content
                 Group {
                     if viewModel.isLoading {
                         LoadingView(message: "Carregando solicitações...")
+                    } else if let error = viewModel.error {
+                        ErrorView(
+                            error: error,
+                            onRetry: {
+                                Task { await viewModel.loadRequests() }
+                            }
+                        )
                     } else if filteredRequests.isEmpty {
                         EmptyState(
                             imageName: "wrench",
@@ -56,8 +66,13 @@ struct MaintenanceView: View {
                     } else {
                         List {
                             ForEach(filteredRequests, id: \.id) { request in
-                                MaintenanceRow(request: request)
+                                Card(padding: 0) {
+                                    MaintenanceRow(request: request)
+                                }
                                     .contentShape(Rectangle())
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 5, leading: Spacing.page, bottom: 5, trailing: Spacing.page))
                                     .onTapGesture {
                                         viewModel.selectRequest(request)
                                     }
@@ -74,12 +89,20 @@ struct MaintenanceView: View {
                             }
                         }
                         .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.background)
                     }
                 }
             }
             .navigationTitle("Manutenção")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Fechar") { dismiss() }
+                            .accessibilityIdentifier("feature.close")
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         viewModel.showingAddRequest = true
@@ -115,6 +138,7 @@ struct MaintenanceView: View {
                 Text("Tem certeza que deseja cancelar esta solicitação?")
             }
         }
+        .appPageBackground()
     }
     
     private var filteredRequests: [MaintenanceRequest] {

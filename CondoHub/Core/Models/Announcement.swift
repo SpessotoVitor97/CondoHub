@@ -52,13 +52,4 @@ enum AnnouncementCategory: String, Codable, CaseIterable {
         case .general: return "info.circle"
         }
     }
-    
-    var color: String {
-        switch self {
-        case .important: return "red"
-        case .maintenance: return "orange"
-        case .community: return "blue"
-        case .general: return "gray"
-        }
-    }
 }

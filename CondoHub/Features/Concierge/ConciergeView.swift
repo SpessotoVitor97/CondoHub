@@ -67,6 +67,7 @@ struct ConciergeView: View {
             .navigationTitle("Portaria")
             .navigationBarTitleDisplayMode(.large)
         }
+        .appPageBackground()
     }
     
     private var servicesView: some View {

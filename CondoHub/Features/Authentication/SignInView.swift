@@ -45,6 +45,7 @@ struct SignInView: View {
                             .textInputAutocapitalization(.never)
                             .keyboardType(.emailAddress)
                             .autocorrectionDisabled()
+                            .accessibilityIdentifier("signIn.email")
                     }
                     
                     // Password field
@@ -55,6 +56,7 @@ struct SignInView: View {
                         
                         SecureField("Digite sua senha", text: $password)
                             .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .accessibilityIdentifier("signIn.password")
                     }
                     
                     // Forgot password link
@@ -81,6 +83,7 @@ struct SignInView: View {
                         action: handleSignIn,
                         isLoading: isLoading
                     )
+                    .accessibilityIdentifier("signIn.submit")
                 }
                 
                 // Sign up link

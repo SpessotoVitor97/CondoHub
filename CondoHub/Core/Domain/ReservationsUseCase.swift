@@ -11,32 +11,56 @@ import Foundation
 /// Follows Single Responsibility Principle: handles only reservation-related business operations
 protocol ReservationsUseCaseProtocol {
     func getUpcomingReservations(from reservations: [Reservation]) -> [Reservation]
+    func getReservationHistory(from reservations: [Reservation]) -> [Reservation]
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String]
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool
     func getReservationStatusMessage(for reservation: Reservation) -> String
 }
 
 class ReservationsUseCase: ReservationsUseCaseProtocol {
-    
+    private let now: () -> Date
+
+    init(now: @escaping () -> Date = Date.init) {
+        self.now = now
+    }
+
     func getUpcomingReservations(from reservations: [Reservation]) -> [Reservation] {
-        let now = Date()
-        return reservations.filter { $0.date >= now }
-            .sorted { $0.date < $1.date }
+        ReservationSchedule.upcoming(reservations, asOf: now())
     }
-    
+
+    func getReservationHistory(from reservations: [Reservation]) -> [Reservation] {
+        ReservationSchedule.history(reservations, asOf: now())
+    }
+
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
-        // TODO: Implement actual time slot logic based on area availability
-        let slots = [
-            "08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"
-        ]
-        return slots
+        guard let (opening, closing) = openingMinutes(for: area) else { return [] }
+
+        return stride(from: opening, to: closing, by: 30).map { minutes in
+            String(format: "%02d:%02d", minutes / 60, minutes % 60)
+        }
     }
-    
+
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool {
-        // TODO: Implement actual availability check
-        return true
+        guard let (opening, closing) = openingMinutes(for: area),
+              let timeMinutes = ReservationSchedule.minutesSinceMidnight(time) else {
+            return false
+        }
+        return timeMinutes >= opening && timeMinutes < closing
     }
-    
+
+    private func openingMinutes(for area: ReservationArea) -> (Int, Int)? {
+        let values = area.openingHours
+            .split(separator: "-")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        guard values.count == 2,
+              let opening = ReservationSchedule.minutesSinceMidnight(values[0]),
+              let closing = ReservationSchedule.minutesSinceMidnight(values[1]),
+              opening < closing else {
+            return nil
+        }
+        return (opening, closing)
+    }
+
     func getReservationStatusMessage(for reservation: Reservation) -> String {
         switch reservation.status {
         case .pending:

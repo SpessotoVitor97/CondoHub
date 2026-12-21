@@ -15,14 +15,18 @@ protocol ApartmentRepositoryProtocol {
 
 class MockApartmentRepository: ApartmentRepositoryProtocol {
     private var apartments: [UUID: Apartment] = [:]
+    private let demoSessionStore: DemoSessionStore?
     
-    init() {
-        // Initialize with demo apartment from MockDataFactory
-        let demoApartment = MockDataFactory.createMockApartment()
+    init(demoSessionStore: DemoSessionStore? = nil) {
+        self.demoSessionStore = demoSessionStore
+        let demoApartment = demoSessionStore?.apartment ?? MockDataFactory.createMockApartment()
         apartments[demoApartment.id] = demoApartment
     }
     
     func getApartment(id: UUID) async throws -> Apartment {
+        if let apartment = demoSessionStore?.apartment, apartment.id == id {
+            return apartment
+        }
         guard let apartment = apartments[id] else {
             throw NSError(domain: "ApartmentRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "Apartment not found"])
         }
@@ -30,7 +34,9 @@ class MockApartmentRepository: ApartmentRepositoryProtocol {
     }
     
     func getApartmentByUser(userId: UUID) async throws -> Apartment {
-        // For demo, return the first apartment
+        if let apartment = demoSessionStore?.apartment {
+            return apartment
+        }
         guard let apartment = apartments.values.first else {
             throw NSError(domain: "ApartmentRepository", code: 404, userInfo: [NSLocalizedDescriptionKey: "No apartment found"])
         }
@@ -38,6 +44,9 @@ class MockApartmentRepository: ApartmentRepositoryProtocol {
     }
     
     func updateApartment(_ apartment: Apartment) async throws -> Apartment {
+        if demoSessionStore != nil {
+            demoSessionStore?.apartment = apartment
+        }
         apartments[apartment.id] = apartment
         return apartment
     }

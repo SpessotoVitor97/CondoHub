@@ -47,6 +47,7 @@ struct NotificationPermissionView: View {
             Button("Agora não") {
                 handleSkip()
             }
+            .accessibilityIdentifier("notifications.skip")
             .font(.caption)
             .foregroundColor(.secondaryText)
             

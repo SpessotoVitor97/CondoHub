@@ -25,7 +25,7 @@ protocol PaymentsViewModelProtocol: ObservableObject {
     func getOverdueCount() -> Int
     func getPendingPayments() -> [Payment]
     func getOverduePayments() -> [Payment]
-    func processPayment(_ payment: Payment, method: PaymentMethod) async
+    func processPayment(_ payment: Payment, method: PaymentMethod) async -> Bool
     func selectPayment(_ payment: Payment)
     func selectPaymentForProcessing(_ payment: Payment)
     func clearError()

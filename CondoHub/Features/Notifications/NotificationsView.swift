@@ -8,16 +8,28 @@
 import SwiftUI
 
 struct NotificationsView: View {
+    @Environment(\.dismiss) private var dismiss
     @State private var notifications: [AppNotification] = []
     @State private var isLoading = false
+    @State private var error: AppError?
+    private let showsCloseButton: Bool
     
     let dependencyContainer = DependencyContainer.shared
+
+    init(showsCloseButton: Bool = false) {
+        self.showsCloseButton = showsCloseButton
+    }
     
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 if isLoading {
                     LoadingView(message: "Carregando notificações...")
+                } else if let error {
+                    ErrorView(
+                        error: error,
+                        onRetry: { Task { await loadNotifications() } }
+                    )
                 } else if notifications.isEmpty {
                     EmptyState(
                         imageName: "bell",
@@ -27,14 +39,29 @@ struct NotificationsView: View {
                 } else {
                     List {
                         ForEach(notifications, id: \.id) { notification in
-                            NotificationRow(notification: notification)
+                            Card(padding: 0) {
+                                NotificationRow(notification: notification)
+                            }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: Spacing.page, bottom: 5, trailing: Spacing.page))
                         }
                     }
                     .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.background)
                 }
             }
             .navigationTitle("Notificações")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Fechar") { dismiss() }
+                            .accessibilityIdentifier("feature.close")
+                    }
+                }
+            }
             .task {
                 await loadNotifications()
             }
@@ -42,14 +69,16 @@ struct NotificationsView: View {
                 await loadNotifications()
             }
         }
+        .appPageBackground()
     }
     
     private func loadNotifications() async {
         isLoading = true
+        error = nil
         do {
             notifications = try await dependencyContainer.notificationRepository.getNotifications()
         } catch {
-            // Handle error
+            self.error = .dataError("Não foi possível carregar as notificações")
         }
         isLoading = false
     }

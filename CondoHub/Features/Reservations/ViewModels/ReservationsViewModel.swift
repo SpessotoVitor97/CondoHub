@@ -21,11 +21,11 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
     @Published var showingDeleteAlert = false
     @Published var reservationToDelete: Reservation?
     @Published var error: AppError?
-    
+
     // MARK: - Dependencies
     private let reservationRepository: ReservationRepositoryProtocol
     private let reservationsUseCase: ReservationsUseCaseProtocol
-    
+
     // MARK: - Initialization
     init(
         reservationRepository: ReservationRepositoryProtocol,
@@ -34,42 +34,67 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
         self.reservationRepository = reservationRepository
         self.reservationsUseCase = reservationsUseCase
     }
-    
+
     // MARK: - Public Methods
     func loadReservations() async {
         isLoading = true
         error = nil
-        
+
         do {
             reservations = try await reservationRepository.getReservations()
         } catch {
             self.error = .dataError("Não foi possível carregar as reservas")
         }
-        
+
         isLoading = false
     }
-    
+
     func getUpcomingReservations() -> [Reservation] {
         return reservationsUseCase.getUpcomingReservations(from: reservations)
     }
-    
+
+    func getReservationHistory() -> [Reservation] {
+        return reservationsUseCase.getReservationHistory(from: reservations)
+    }
+
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
         return reservationsUseCase.getAvailableTimeSlots(for: area, date: date)
     }
-    
+
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool {
         return reservationsUseCase.isTimeSlotAvailable(for: area, date: date, time: time)
     }
-    
-    func addReservation(_ reservation: Reservation) async {
+
+    func checkAvailability(
+        for area: ReservationArea,
+        date: Date,
+        startTime: String,
+        endTime: String
+    ) async -> Bool {
         do {
-            let added = try await reservationRepository.createReservation(reservation)
-            reservations.append(added)
+            return try await reservationRepository.checkAvailability(
+                area: area,
+                date: date,
+                startTime: startTime,
+                endTime: endTime
+            )
         } catch {
-            self.error = .dataError("Não foi possível criar a reserva")
+            self.error = .dataError("Não foi possível verificar a disponibilidade")
+            return false
         }
     }
-    
+
+    func addReservation(_ reservation: Reservation) async -> Reservation? {
+        do {
+            let added = try await reservationRepository.createReservation(reservation)
+            reservations.insert(added, at: 0)
+            return added
+        } catch {
+            self.error = .dataError("Não foi possível criar a reserva")
+            return nil
+        }
+    }
+
     func cancelReservation(_ reservation: Reservation?) async {
         guard let reservation = reservation else { return }
         do {
@@ -79,11 +104,11 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
             self.error = .dataError("Não foi possível cancelar a reserva")
         }
     }
-    
+
     func selectReservation(_ reservation: Reservation) {
         selectedReservation = reservation
     }
-    
+
     func clearError() {
         error = nil
     }

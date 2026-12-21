@@ -41,8 +41,4 @@ class HomeDeliveriesViewModel: HomeDeliveriesViewModelProtocol {
             self.error = .dataError("Não foi possível carregar as encomendas")
         }
     }
-    
-    func showDeliveryManagement() {
-        // TODO: Navigate to delivery management screen
-    }
 }
