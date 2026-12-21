@@ -635,6 +635,30 @@ struct APIRepositoriesTests {
         #expect(await settings.resolve() == .current)
     }
 
+    @Test func facilityTimeZoneRetriesFailedLookupAndCachesSuccess() async throws {
+        let lock = NSLock()
+        var requestCount = 0
+        let (client, id) = makeClient { request in
+            #expect(request.url?.path == "/api/v1/condo/settings")
+            let attempt = lock.withLock {
+                requestCount += 1
+                return requestCount
+            }
+            if attempt == 1 {
+                throw URLError(.notConnectedToInternet)
+            }
+            return try self.jsonResponse(request, object: ["timeZone": "Pacific/Kiritimati"])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let settings = FacilityTimeZone(apiClient: client, tokenProvider: { "test-jwt" })
+        let facilityZone = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
+        #expect(await settings.resolve() == .current)
+        #expect(await settings.resolve() == facilityZone)
+        #expect(await settings.resolve() == facilityZone)
+        #expect(lock.withLock { requestCount } == 2)
+    }
+
     @Test func reservationAvailabilityUsesAnonymizedCrossApartmentSlots() async throws {
         let (client, id) = makeClient { request in
             #expect(request.url?.path == "/api/v1/reservations/availability")

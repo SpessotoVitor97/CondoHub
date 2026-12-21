@@ -16,13 +16,20 @@ final class FacilityTimeZone {
 
     func resolve() async -> TimeZone {
         guard let token = tokenProvider() else { return .current }
-        if lookup?.token != token {
-            lookup = (token, Task { [apiClient] in
+        let task: Task<TimeZone?, Never>
+        if let lookup, lookup.token == token {
+            task = lookup.task
+        } else {
+            task = Task { [apiClient] in
                 let settings: Settings? = try? await apiClient.get("condo/settings")
                 return settings.flatMap { TimeZone(identifier: $0.timeZone) }
-            })
+            }
+            lookup = (token, task)
         }
-        let zone = await lookup?.task.value
+        let zone = await task.value
+        if zone == nil, lookup?.task == task {
+            lookup = nil
+        }
         return tokenProvider() == token ? (zone ?? .current) : .current
     }
 
