@@ -117,9 +117,11 @@ final class APIUserRepository: UserRepositoryProtocol {
 
 final class APIApartmentRepository: ApartmentRepositoryProtocol {
     private let apiClient: APIClientProtocol
+    private let tokenStore: TokenStoreProtocol?
 
-    init(apiClient: APIClientProtocol) {
+    init(apiClient: APIClientProtocol, tokenStore: TokenStoreProtocol? = nil) {
         self.apiClient = apiClient
+        self.tokenStore = tokenStore
     }
 
     func getApartment(id: UUID) async throws -> Apartment {
@@ -128,11 +130,18 @@ final class APIApartmentRepository: ApartmentRepositoryProtocol {
     }
 
     func getApartmentByUser(userId: UUID) async throws -> Apartment {
-        let dtos: [APIApartmentDTO] = try await apiClient.getAllPages("apartments")
-        guard let first = dtos.first else {
-            throw APIError.notFound("Nenhum apartamento encontrado para esta conta.")
+        if let persistedUser = tokenStore?.loadSession()?.user, persistedUser.id == userId {
+            guard let apartmentId = persistedUser.apartmentId else {
+                throw APIError.notFound("Nenhum apartamento vinculado a esta conta.")
+            }
+            return try await getApartment(id: apartmentId)
         }
-        return first.toModel()
+
+        let me: APIUserDTO = try await apiClient.get("users/me")
+        guard me.id == userId, let apartmentId = me.apartmentId else {
+            throw APIError.notFound("Nenhum apartamento vinculado a esta conta.")
+        }
+        return try await getApartment(id: apartmentId)
     }
 
     func updateApartment(_ apartment: Apartment) async throws -> Apartment {

@@ -299,6 +299,10 @@ private final class LocalStubAPIServer {
             return ("200 OK", """
             [{"id":"22222222-2222-2222-2222-222222222222","number":"304","building":"Torre A","floor":3,"parkingSpaces":["G1-04"],"storageUnit":"D-04","householdMembers":[],"pets":[],"vehicles":[]}]
             """)
+        case ("GET", "/api/v1/apartments/22222222-2222-2222-2222-222222222222"):
+            return ("200 OK", """
+            {"id":"22222222-2222-2222-2222-222222222222","number":"304","building":"Torre A","floor":3,"parkingSpaces":["G1-04"],"storageUnit":"D-04","householdMembers":[],"pets":[],"vehicles":[]}
+            """)
         case ("GET", "/api/v1/payments"),
              ("GET", "/api/v1/maintenance"),
              ("GET", "/api/v1/deliveries"),

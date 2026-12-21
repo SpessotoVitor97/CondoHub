@@ -125,7 +125,10 @@ class DependencyContainer {
                 apiClient: apiClient,
                 tokenStore: resolvedTokenStore
             )
-            resolvedApartmentRepository = apartmentRepository ?? APIApartmentRepository(apiClient: apiClient)
+            resolvedApartmentRepository = apartmentRepository ?? APIApartmentRepository(
+                apiClient: apiClient,
+                tokenStore: resolvedTokenStore
+            )
             resolvedVisitorRepository = visitorRepository ?? APIVisitorRepository(apiClient: apiClient)
             resolvedDeliveryRepository = deliveryRepository ?? APIDeliveryRepository(
                 apiClient: apiClient,

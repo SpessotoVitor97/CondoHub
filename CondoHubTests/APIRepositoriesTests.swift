@@ -38,8 +38,20 @@ struct APIRepositoriesTests {
 
     @Test func apartmentRepositoryDecodesNestedChildren() async throws {
         let (client, id) = makeClient { request in
-            #expect(request.url?.path == "/api/v1/apartments")
-            return try self.jsonResponse(request, object: [[
+            if request.url?.path == "/api/v1/users/me" {
+                return try self.jsonResponse(request, object: [
+                    "id": Self.userID.uuidString.lowercased(),
+                    "name": "Resident Demo",
+                    "email": "resident@condohub.example",
+                    "phone": "11999999999",
+                    "role": "resident",
+                    "apartmentId": Self.apartmentID.uuidString.lowercased(),
+                    "isVerified": true,
+                    "isFaceIDEnabled": false
+                ])
+            }
+            #expect(request.url?.path == "/api/v1/apartments/\(Self.apartmentID.uuidString.lowercased())")
+            return try self.jsonResponse(request, object: [
                 "id": Self.apartmentID.uuidString.lowercased(),
                 "number": "304",
                 "building": "Torre A",
@@ -66,7 +78,7 @@ struct APIRepositoriesTests {
                     "parkingSpace": "G1-12",
                     "apartmentId": Self.apartmentID.uuidString.lowercased()
                 ]]
-            ]])
+            ])
         }
         defer { MockURLProtocol.unregister(id: id) }
 
@@ -77,6 +89,34 @@ struct APIRepositoriesTests {
         #expect(apartment.householdMembers?.count == 1)
         #expect(apartment.pets?.first?.name == "Thor")
         #expect(apartment.vehicles?.first?.licensePlate == "ABC-1234")
+    }
+
+    @Test func apartmentRepositoryThrowsNotFoundForStaffWithoutAssignedApartment() async throws {
+        let tokenStore = InMemoryTokenStore()
+        let staffUser = User(
+            id: Self.userID,
+            name: "Porteiro",
+            email: "staff@condohub.example",
+            phone: "11999999999",
+            role: .staff,
+            apartmentId: nil
+        )
+        tokenStore.saveSession(PersistedAuthSession(
+            accessToken: "staff-token",
+            expiresAt: Date().addingTimeInterval(3600),
+            user: PersistedUser(from: staffUser)
+        ))
+
+        let (client, id) = makeClient { request in
+            Issue.record("Should not fetch apartments for staff without an assigned apartment: \(request.url?.path ?? "")")
+            return try self.jsonResponse(request, object: [])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIApartmentRepository(apiClient: client, tokenStore: tokenStore)
+        await #expect(throws: APIError.self) {
+            _ = try await repo.getApartmentByUser(userId: Self.userID)
+        }
     }
 
     @Test func visitorRepositorySendsResidentAllowedFieldsAndCancels() async throws {
