@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -21,6 +25,8 @@ jobs:
 
       - name: Build and test
         shell: bash
+        env:
+          TEST_TARGET: ${{ github.event_name == 'pull_request' && 'CondoHubTests' || 'CondoHubUITests' }}
         run: |
           xcodebuild -version
           runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-5
@@ -35,6 +41,7 @@ jobs:
             -scheme CondoHub \
             -destination "platform=iOS Simulator,id=$simulator" \
             -parallel-testing-enabled NO \
+            "-only-testing:$TEST_TARGET" \
             -resultBundlePath "$RUNNER_TEMP/results/CondoHub.xcresult"
 
       - name: Upload test results
