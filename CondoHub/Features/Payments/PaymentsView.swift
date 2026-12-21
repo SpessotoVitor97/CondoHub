@@ -155,7 +155,7 @@ struct PaymentsView: View {
                             : (canMarkAsPaid ? .staffMarkPaid : .residentProviderFlow)
                     ) { method in
                         if !canMarkAsPaid && !isUsingMockData {
-                            return true
+                            return false
                         }
                         return await viewModel.processPayment(payment, method: method)
                     }
@@ -592,9 +592,14 @@ struct PaymentMethodSheet: View {
             if succeeded {
                 showingConfirmation = true
             } else {
-                paymentError = mode == .staffMarkPaid
-                    ? "Não foi possível registrar o pagamento. Tente novamente."
-                    : "Não foi possível iniciar o pagamento. Tente novamente."
+                switch mode {
+                case .mockSimulation:
+                    paymentError = "Não foi possível registrar a simulação. Tente novamente."
+                case .residentProviderFlow:
+                    paymentError = "O provedor de pagamento online ainda não está configurado neste ambiente. Nenhuma cobrança foi iniciada."
+                case .staffMarkPaid:
+                    paymentError = "Não foi possível registrar o pagamento. Tente novamente."
+                }
             }
         }
     }
