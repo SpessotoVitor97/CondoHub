@@ -19,6 +19,7 @@ class AuthService: ObservableObject, AuthServiceProtocol {
     private let tokenStore: TokenStoreProtocol
     private let now: () -> Date
     private let shouldRefreshFromServer: Bool
+    private var expirationTask: Task<Void, Never>?
 
     init(
         userRepository: UserRepositoryProtocol,
@@ -44,6 +45,7 @@ class AuthService: ObservableObject, AuthServiceProtocol {
             } else {
                 self.currentUser = persisted.user.toModel(pin: tokenStore.loadPIN())
                 self.isAuthenticated = true
+                scheduleExpirationCheck(for: persisted)
             }
         } else {
             self.isAuthenticated = false
@@ -55,6 +57,9 @@ class AuthService: ObservableObject, AuthServiceProtocol {
     func signIn(email: String, password: String) async throws -> User {
         let user = try await userRepository.signIn(email: email, password: password)
         currentUser = user
+        if let persisted = tokenStore.loadSession() {
+            scheduleExpirationCheck(for: persisted)
+        }
         return user
     }
 
@@ -73,6 +78,8 @@ class AuthService: ObservableObject, AuthServiceProtocol {
 
     @MainActor
     func signOut() async throws {
+        expirationTask?.cancel()
+        expirationTask = nil
         try await userRepository.signOut()
         tokenStore.clearSession()
         tokenStore.clearPIN()
@@ -83,6 +90,8 @@ class AuthService: ObservableObject, AuthServiceProtocol {
 
     @MainActor
     func handleUnauthorized() {
+        expirationTask?.cancel()
+        expirationTask = nil
         tokenStore.clearSession()
         currentUser = nil
         isAuthenticated = false
@@ -91,7 +100,12 @@ class AuthService: ObservableObject, AuthServiceProtocol {
 
     @MainActor
     func refreshSessionIfNeeded() async {
-        guard shouldRefreshFromServer, isAuthenticated else { return }
+        guard isAuthenticated else { return }
+        if let persisted = tokenStore.loadSession(), persisted.isExpired(asOf: now()) {
+            handleUnauthorized()
+            return
+        }
+        guard shouldRefreshFromServer else { return }
         do {
             let freshUser = try await userRepository.getCurrentUser()
             currentUser = freshUser
@@ -101,6 +115,25 @@ class AuthService: ObservableObject, AuthServiceProtocol {
             }
         } catch {
             // Keep persisted session active when offline or backend is temporarily unreachable
+        }
+    }
+
+    private func scheduleExpirationCheck(for session: PersistedAuthSession) {
+        expirationTask?.cancel()
+        let remaining = session.expiresAt.timeIntervalSince(now())
+        guard remaining > 0 else {
+            Task { @MainActor [weak self] in
+                self?.handleUnauthorized()
+            }
+            return
+        }
+        expirationTask = Task { [weak self] in
+            let clamped = min(remaining, 86_400 * 365)
+            try? await Task.sleep(nanoseconds: UInt64(clamped * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.handleUnauthorized()
+            }
         }
     }
 

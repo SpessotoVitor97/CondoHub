@@ -228,4 +228,43 @@ struct AuthPersistenceTests {
         #expect(container.homeCoordinatorViewModel.unreadNotificationCount == 0)
         #expect(container.homeCoordinatorViewModel.hasLoaded == false)
     }
+
+    @Test func refreshSessionClearsSessionWhenTokenExpiresWhileAppIsOpenEvenOffline() async {
+        let tokenStore = InMemoryTokenStore()
+        var currentTime = Date(timeIntervalSince1970: 1_800_000_000)
+        let user = User(
+            id: Self.userID,
+            name: "Resident Demo",
+            email: "resident@condohub.example",
+            phone: "11999999999",
+            apartmentId: Self.apartmentID
+        )
+        tokenStore.saveSession(PersistedAuthSession(
+            accessToken: "expiring-token",
+            expiresAt: currentTime.addingTimeInterval(3600),
+            user: PersistedUser(from: user)
+        ))
+
+        let (client, id) = makeClient(tokenStore: tokenStore) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIUserRepository(apiClient: client, tokenStore: tokenStore)
+        let authService = AuthService(
+            userRepository: repo,
+            tokenStore: tokenStore,
+            now: { currentTime }
+        )
+
+        #expect(authService.isAuthenticated == true)
+
+        // Advance clock past expiresAt while offline
+        currentTime = currentTime.addingTimeInterval(3601)
+        await authService.refreshSessionIfNeeded()
+
+        #expect(authService.isAuthenticated == false)
+        #expect(authService.currentUser == nil)
+        #expect(tokenStore.loadSession() == nil)
+    }
 }
