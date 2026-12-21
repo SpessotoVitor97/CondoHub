@@ -248,15 +248,18 @@ final class APIDeliveryRepository: DeliveryRepositoryProtocol {
     private let apiClient: APIClientProtocol
     private let apartmentIdProvider: () -> UUID?
     private let recipientNameProvider: () -> String?
+    private let roleProvider: () -> UserRole?
 
     init(
         apiClient: APIClientProtocol,
         apartmentIdProvider: @escaping () -> UUID? = { nil },
-        recipientNameProvider: @escaping () -> String? = { nil }
+        recipientNameProvider: @escaping () -> String? = { nil },
+        roleProvider: @escaping () -> UserRole? = { nil }
     ) {
         self.apiClient = apiClient
         self.apartmentIdProvider = apartmentIdProvider
         self.recipientNameProvider = recipientNameProvider
+        self.roleProvider = roleProvider
     }
 
     func getDeliveries() async throws -> [Delivery] {
@@ -287,6 +290,9 @@ final class APIDeliveryRepository: DeliveryRepositoryProtocol {
     }
 
     func markAsPickedUp(id: UUID) async throws -> Delivery {
+        if roleProvider() == .resident {
+            throw APIError.forbidden("Apenas a portaria ou administração pode confirmar a retirada de encomendas.")
+        }
         let payload = APIUpdateDeliveryRequest(
             status: .pickedUp,
             pickupAt: APIDateCodec.formatDateTime(Date())
