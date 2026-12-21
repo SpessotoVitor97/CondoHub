@@ -30,14 +30,42 @@ final class CondoHubUITests: XCTestCase {
             app.buttons["Not Now"],
             springboard.buttons["Not Now"]
         ]
-        for button in candidates where button.waitForExistence(timeout: 1) {
+        for button in candidates where button.waitForExistence(timeout: 1.5) {
             button.tap()
-            return
+            let gone = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "exists == false"),
+                object: button
+            )
+            _ = XCTWaiter.wait(for: [gone], timeout: 3)
+            break
         }
         // On iOS 26+, the "Save Password?" sheet is hosted by a separate system service
         // outside SpringBoard and blocks hit-testing on underlying controls.
         if !element.isHittable {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.31, dy: 0.625)).tap()
+            let hittable = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "isHittable == true"),
+                object: element
+            )
+            _ = XCTWaiter.wait(for: [hittable], timeout: 3)
+        }
+    }
+
+    private func completeNotificationOnboarding(in app: XCUIApplication, timeout: TimeInterval = 5) {
+        let skipNotifications = app.buttons["notifications.skip"]
+        XCTAssertTrue(skipNotifications.waitForExistence(timeout: timeout))
+        for _ in 0..<3 {
+            dismissSavePasswordPromptIfPresent(in: app, before: skipNotifications)
+            if skipNotifications.exists {
+                skipNotifications.tap()
+            }
+            let gone = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "exists == false"),
+                object: skipNotifications
+            )
+            if XCTWaiter.wait(for: [gone], timeout: 2) == .completed {
+                return
+            }
         }
     }
 
@@ -162,8 +190,7 @@ final class CondoHubUITests: XCTestCase {
         let skipNotifications = app.buttons["notifications.skip"]
         XCTAssertTrue(skipNotifications.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["home.apartment"].exists)
-        dismissSavePasswordPromptIfPresent(in: app, before: skipNotifications)
-        skipNotifications.tap()
+        completeNotificationOnboarding(in: app, timeout: 5)
 
         XCTAssertTrue(app.staticTexts["home.apartment"].waitForExistence(timeout: 10))
     }
@@ -196,10 +223,7 @@ final class CondoHubUITests: XCTestCase {
 
         app.buttons["signIn.submit"].tap()
 
-        let skipNotifications = app.buttons["notifications.skip"]
-        XCTAssertTrue(skipNotifications.waitForExistence(timeout: 10))
-        dismissSavePasswordPromptIfPresent(in: app, before: skipNotifications)
-        skipNotifications.tap()
+        completeNotificationOnboarding(in: app, timeout: 10)
 
         let apartment = app.staticTexts["home.apartment"]
         XCTAssertTrue(apartment.waitForExistence(timeout: 10))
