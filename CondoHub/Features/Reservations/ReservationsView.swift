@@ -358,7 +358,7 @@ struct AddReservationView: View {
                     reservationForm
                 }
             }
-            .navigationTitle(savedReservation == nil ? "Nova reserva" : "Reserva confirmada")
+            .navigationTitle(navigationTitleText)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if savedReservation == nil {
@@ -477,11 +477,17 @@ struct AddReservationView: View {
         }
     }
 
+    private var navigationTitleText: String {
+        guard let savedReservation else { return "Nova reserva" }
+        return savedReservation.status == .confirmed ? "Reserva confirmada" : "Reserva pendente"
+    }
+
     private func reservationConfirmation(_ reservation: Reservation) -> some View {
-        VStack(spacing: Spacing.lg) {
-            Image(systemName: "checkmark.seal.fill")
+        let isConfirmed = reservation.status == .confirmed
+        return VStack(spacing: Spacing.lg) {
+            Image(systemName: isConfirmed ? "checkmark.seal.fill" : "clock.badge.questionmark.fill")
                 .font(.system(size: 52))
-                .foregroundColor(.brandGreen)
+                .foregroundColor(isConfirmed ? .brandGreen : .brandOrange)
                 .accessibilityHidden(true)
             Text(reservation.area.displayName)
                 .font(.title2)
@@ -492,7 +498,7 @@ struct AddReservationView: View {
                 .multilineTextAlignment(.center)
             Card {
                 VStack(spacing: Spacing.sm) {
-                    Text("Código demonstrativo")
+                    Text(DependencyContainer.shared.isUsingMockData ? "Código demonstrativo" : "Código da reserva")
                         .font(.caption)
                         .foregroundColor(.secondaryText)
                     Text(reservation.reservationCode)
@@ -502,12 +508,22 @@ struct AddReservationView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            Text("Esta confirmação é apenas uma demonstração.")
+            Text(confirmationFootnote(for: reservation))
                 .font(.footnote)
                 .foregroundColor(.secondaryText)
+                .multilineTextAlignment(.center)
             PrimaryButton(title: "Concluir", action: { dismiss() })
         }
         .padding(Spacing.lg)
+    }
+
+    private func confirmationFootnote(for reservation: Reservation) -> String {
+        if DependencyContainer.shared.isUsingMockData {
+            return "Esta confirmação é apenas uma demonstração."
+        }
+        return reservation.status == .confirmed
+            ? "Sua reserva está confirmada."
+            : "Reserva pendente de confirmação pela administração."
     }
 
     private var startTimeOptions: [String] {
