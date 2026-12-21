@@ -72,4 +72,12 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
     func updateGreeting() {
         greetingText = homeUseCase.getGreeting(for: authService.currentUser)
     }
+
+    func clearData() {
+        userApartment = nil
+        outstandingBalance = 0
+        activeMaintenanceCount = 0
+        greetingText = "Olá"
+        error = nil
+    }
 }

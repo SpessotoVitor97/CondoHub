@@ -121,4 +121,20 @@ class HomeCoordinatorViewModel: HomeCoordinatorViewModelProtocol {
     func clearError() {
         error = nil
     }
+
+    func clearData() {
+        hasLoaded = false
+        unreadNotificationCount = 0
+        selectedAnnouncement = nil
+        error = nil
+        showVisitorSheet = false
+        showReservationSheet = false
+        showMaintenanceSheet = false
+        showDeliverySheet = false
+        showNotificationSheet = false
+        summaryViewModel.clearData()
+        deliveriesViewModel.clearData()
+        upcomingViewModel.clearData()
+        announcementsViewModel.clearData()
+    }
 }

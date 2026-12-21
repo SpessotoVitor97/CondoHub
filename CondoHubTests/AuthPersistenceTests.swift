@@ -201,4 +201,31 @@ struct AuthPersistenceTests {
         #expect(store.loadSession() == nil)
         #expect(store.loadPIN() == nil)
     }
+
+    @Test func signOutClearsCachedHomeViewModelData() async throws {
+        let container = DependencyContainer(
+            configuration: APIConfiguration(
+                baseURL: URL(string: APIConfiguration.defaultBaseURLString)!,
+                useMockData: true
+            ),
+            demoSessionStore: DemoSessionStore()
+        )
+
+        await container.homeCoordinatorViewModel.loadAllData()
+        #expect(container.homeSummaryViewModel.userApartment != nil)
+        #expect(!container.homeUpcomingViewModel.visitors.isEmpty)
+        #expect(!container.homeDeliveriesViewModel.deliveries.isEmpty)
+
+        try await container.authService.signOut()
+
+        #expect(container.homeSummaryViewModel.userApartment == nil)
+        #expect(container.homeSummaryViewModel.outstandingBalance == 0)
+        #expect(container.homeSummaryViewModel.activeMaintenanceCount == 0)
+        #expect(container.homeUpcomingViewModel.visitors.isEmpty)
+        #expect(container.homeUpcomingViewModel.reservations.isEmpty)
+        #expect(container.homeDeliveriesViewModel.deliveries.isEmpty)
+        #expect(container.homeAnnouncementsViewModel.announcements.isEmpty)
+        #expect(container.homeCoordinatorViewModel.unreadNotificationCount == 0)
+        #expect(container.homeCoordinatorViewModel.hasLoaded == false)
+    }
 }

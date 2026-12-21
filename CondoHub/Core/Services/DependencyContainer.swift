@@ -216,6 +216,10 @@ class DependencyContainer {
         self.homeUpcomingViewModel = upcomingViewModel
         self.homeAnnouncementsViewModel = announcementsViewModel
         self.homeCoordinatorViewModel = coordinatorViewModel
+
+        resolvedAuthService.onSessionCleared = { [weak coordinatorViewModel] in
+            coordinatorViewModel?.clearData()
+        }
     }
 
     @MainActor

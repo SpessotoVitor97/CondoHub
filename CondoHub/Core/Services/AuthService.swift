@@ -13,6 +13,7 @@ import Combine
 class AuthService: ObservableObject, AuthServiceProtocol {
     @Published var isAuthenticated: Bool = false
     @Published var currentUser: User?
+    var onSessionCleared: (@MainActor () -> Void)?
 
     private let userRepository: UserRepositoryProtocol
     private let tokenStore: TokenStoreProtocol
@@ -77,6 +78,7 @@ class AuthService: ObservableObject, AuthServiceProtocol {
         tokenStore.clearPIN()
         currentUser = nil
         isAuthenticated = false
+        onSessionCleared?()
     }
 
     @MainActor
@@ -84,6 +86,7 @@ class AuthService: ObservableObject, AuthServiceProtocol {
         tokenStore.clearSession()
         currentUser = nil
         isAuthenticated = false
+        onSessionCleared?()
     }
 
     @MainActor
