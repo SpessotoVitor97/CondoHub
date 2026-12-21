@@ -489,7 +489,7 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
             if case .notFound = apiError {
                 return try await fallbackBookedSlotsFromReservations(area: area, date: date)
             }
-            if case .serverError(let code, _) = apiError, code == 405 || code == 501 {
+            if case .httpError(let code, _) = apiError, code == 405 || code == 501 {
                 return try await fallbackBookedSlotsFromReservations(area: area, date: date)
             }
             throw apiError

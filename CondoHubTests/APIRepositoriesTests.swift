@@ -520,7 +520,7 @@ struct APIRepositoriesTests {
             let body = MockURLProtocol.bodyData(from: request)
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             sentApartmentId = body["apartmentId"] as? String
-            return try self.jsonResponse(request, statusCode: 201, object: [
+            return try self.jsonResponse(request, object: [
                 "id": Self.recordID.uuidString.lowercased(),
                 "name": "Carlos",
                 "phone": "11988887777",
