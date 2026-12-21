@@ -17,6 +17,22 @@ class DependencyContainer {
         configuration.useMockData
     }
 
+    func makeReservationsViewModel() -> ReservationsViewModel {
+        ReservationsViewModel(
+            reservationRepository: reservationRepository,
+            reservationsUseCase: reservationsUseCase,
+            formConfiguration: { [demoSessionStore, isUsingMockData] in
+                ReservationFormConfiguration(
+                    area: .partyRoom,
+                    date: (isUsingMockData ? demoSessionStore.reservations.first?.date : nil) ?? Date(),
+                    startTime: "19:00",
+                    endTime: "23:00",
+                    isDemo: isUsingMockData
+                )
+            }
+        )
+    }
+
     // Repositories
     let userRepository: UserRepositoryProtocol
     let apartmentRepository: ApartmentRepositoryProtocol

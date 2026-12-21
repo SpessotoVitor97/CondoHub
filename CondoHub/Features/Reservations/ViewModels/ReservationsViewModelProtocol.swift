@@ -24,6 +24,8 @@ protocol ReservationsViewModelProtocol: ObservableObject {
     func getUpcomingReservations() -> [Reservation]
     func getReservationHistory() -> [Reservation]
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String]
+    func getEndTimeOptions(for area: ReservationArea, startTime: String) -> [String]
+    func makeFormConfiguration() -> ReservationFormConfiguration
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool
     func checkAvailability(for area: ReservationArea, date: Date, startTime: String, endTime: String) async -> Bool
     func addReservation(_ reservation: Reservation) async -> Reservation?

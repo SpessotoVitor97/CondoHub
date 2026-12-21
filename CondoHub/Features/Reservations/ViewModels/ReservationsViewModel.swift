@@ -9,6 +9,14 @@ import Foundation
 import SwiftUI
 import Combine
 
+struct ReservationFormConfiguration: Equatable {
+    let area: ReservationArea
+    let date: Date
+    let startTime: String
+    let endTime: String
+    let isDemo: Bool
+}
+
 /// ViewModel for reservations screen
 /// Follows Single Responsibility Principle: only handles reservation-related state and logic
 @MainActor
@@ -25,14 +33,17 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
     // MARK: - Dependencies
     private let reservationRepository: ReservationRepositoryProtocol
     private let reservationsUseCase: ReservationsUseCaseProtocol
+    private let formConfiguration: () -> ReservationFormConfiguration
 
     // MARK: - Initialization
     init(
         reservationRepository: ReservationRepositoryProtocol,
-        reservationsUseCase: ReservationsUseCaseProtocol
+        reservationsUseCase: ReservationsUseCaseProtocol,
+        formConfiguration: @escaping () -> ReservationFormConfiguration
     ) {
         self.reservationRepository = reservationRepository
         self.reservationsUseCase = reservationsUseCase
+        self.formConfiguration = formConfiguration
     }
 
     // MARK: - Public Methods
@@ -59,6 +70,14 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
 
     func getAvailableTimeSlots(for area: ReservationArea, date: Date) -> [String] {
         return reservationsUseCase.getAvailableTimeSlots(for: area, date: date)
+    }
+
+    func getEndTimeOptions(for area: ReservationArea, startTime: String) -> [String] {
+        reservationsUseCase.getEndTimeOptions(for: area, startTime: startTime)
+    }
+
+    func makeFormConfiguration() -> ReservationFormConfiguration {
+        formConfiguration()
     }
 
     func isTimeSlotAvailable(for area: ReservationArea, date: Date, time: String) -> Bool {

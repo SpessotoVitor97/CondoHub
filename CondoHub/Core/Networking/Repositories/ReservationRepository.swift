@@ -7,11 +7,6 @@
 
 import Foundation
 
-struct ReservationBookedSlot: Equatable, Hashable, Sendable {
-    let startTime: String
-    let endTime: String
-}
-
 protocol ReservationRepositoryProtocol {
     func getReservations() async throws -> [Reservation]
     func getReservation(id: UUID) async throws -> Reservation
@@ -25,14 +20,7 @@ protocol ReservationRepositoryProtocol {
 extension ReservationRepositoryProtocol {
     func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
         let reservations = try await getReservations()
-        return reservations
-            .filter { reservation in
-                reservation.area == area &&
-                Calendar.current.isDate(reservation.date, inSameDayAs: date) &&
-                (reservation.status == .confirmed || reservation.status == .pending)
-            }
-            .map { ReservationBookedSlot(startTime: $0.startTime, endTime: $0.endTime) }
-            .sorted { $0.startTime < $1.startTime }
+        return ReservationSchedule.bookedSlots(from: reservations, for: area, on: date)
     }
 }
 
@@ -115,53 +103,14 @@ class MockReservationRepository: ReservationRepositoryProtocol {
     }
     
     func checkAvailability(area: ReservationArea, date: Date, startTime: String, endTime: String) async throws -> Bool {
-        guard isValidTimeRange(startTime: startTime, endTime: endTime),
-              isWithinOpeningHours(area: area, startTime: startTime, endTime: endTime),
-              let start = ReservationSchedule.date(on: date, time: startTime),
-              start >= now() else {
+        guard let range = ReservationSchedule.proposedRange(
+            for: area, on: date, startTime: startTime, endTime: endTime, asOf: now()
+        ) else {
             return false
         }
 
-        let reservations = try await getReservations()
-        let conflicting = reservations.filter { reservation in
-            reservation.area == area &&
-            Calendar.current.isDate(reservation.date, inSameDayAs: date) &&
-            (reservation.status == .confirmed || reservation.status == .pending) &&
-            isTimeOverlapping(start1: startTime, end1: endTime, start2: reservation.startTime, end2: reservation.endTime)
-        }
-        return conflicting.isEmpty
-    }
-    
-    private func isTimeOverlapping(start1: String, end1: String, start2: String, end2: String) -> Bool {
-        guard let t1 = ReservationSchedule.minutesSinceMidnight(start1),
-              let t2 = ReservationSchedule.minutesSinceMidnight(end1),
-              let t3 = ReservationSchedule.minutesSinceMidnight(start2),
-              let t4 = ReservationSchedule.minutesSinceMidnight(end2) else {
-            return false
-        }
-        return t1 < t4 && t3 < t2
-    }
-
-    private func isValidTimeRange(startTime: String, endTime: String) -> Bool {
-        guard let start = ReservationSchedule.minutesSinceMidnight(startTime),
-              let end = ReservationSchedule.minutesSinceMidnight(endTime) else {
-            return false
-        }
-        return start < end
-    }
-
-    private func isWithinOpeningHours(area: ReservationArea, startTime: String, endTime: String) -> Bool {
-        let openingTimes = area.openingHours
-            .split(separator: "-")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        guard openingTimes.count == 2,
-              let opening = ReservationSchedule.minutesSinceMidnight(openingTimes[0]),
-              let closing = ReservationSchedule.minutesSinceMidnight(openingTimes[1]),
-              let start = ReservationSchedule.minutesSinceMidnight(startTime),
-              let end = ReservationSchedule.minutesSinceMidnight(endTime) else {
-            return false
-        }
-        return start >= opening && end <= closing
+        let bookedSlots = try await getBookedSlots(area: area, date: date)
+        return !ReservationSchedule.hasConflict(with: range, in: bookedSlots)
     }
 
     private func generateReservationCode() -> String {

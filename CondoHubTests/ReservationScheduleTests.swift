@@ -52,6 +52,62 @@ struct ReservationScheduleTests {
         #expect(!created.reservationCode.isEmpty)
     }
 
+    @Test func offeredSlotsRespectOpeningAndClosingBoundaries() async throws {
+        let day = try #require(Calendar.current.date(byAdding: .day, value: 1, to: today))
+        let repository = makeRepository()
+        let useCase = ReservationsUseCase()
+        let area = ReservationArea.partyRoom
+        let starts = useCase.getAvailableTimeSlots(for: area, date: day)
+
+        #expect(starts.first == "09:00")
+        #expect(starts.last == "22:30")
+        #expect(useCase.getEndTimeOptions(for: area, startTime: "09:00").first == "09:30")
+        #expect(useCase.getEndTimeOptions(for: area, startTime: "22:30") == ["23:00"])
+        #expect(useCase.getEndTimeOptions(for: area, startTime: "23:00").isEmpty)
+
+        for start in starts {
+            for end in useCase.getEndTimeOptions(for: area, startTime: start) {
+                #expect(try await repository.checkAvailability(area: area, date: day, startTime: start, endTime: end))
+            }
+        }
+
+        for (start, end) in [("08:59", "10:00"), ("09:00", "23:01"), ("23:00", "23:30"), ("09:00", "09:00")] {
+            await #expect(throws: (any Error).self) {
+                try await repository.createReservation(
+                    Reservation(area: area, date: day, startTime: start, endTime: end)
+                )
+            }
+        }
+
+        let created = try await repository.createReservation(
+            Reservation(area: area, date: day, startTime: "09:00", endTime: "23:00")
+        )
+        #expect(!created.reservationCode.isEmpty)
+    }
+
+    @Test func saveRechecksNewBookingsWithoutRejectingAdjacentSlots() async throws {
+        let repository = makeRepository()
+        let candidate = Reservation(area: .partyRoom, date: today, startTime: "19:00", endTime: "20:00")
+        #expect(try await repository.checkAvailability(
+            area: candidate.area, date: today, startTime: candidate.startTime, endTime: candidate.endTime
+        ))
+
+        _ = try await repository.createReservation(
+            Reservation(area: .partyRoom, date: today, startTime: "19:30", endTime: "20:30", status: .pending)
+        )
+
+        await #expect(throws: (any Error).self) {
+            try await repository.createReservation(candidate)
+        }
+        for (start, end) in [("19:00", "19:30"), ("20:30", "21:00")] {
+            let created = try await repository.createReservation(
+                Reservation(area: .partyRoom, date: today, startTime: start, endTime: end)
+            )
+            #expect(!created.reservationCode.isEmpty)
+        }
+        #expect(try await repository.getReservations().contains { $0.id == candidate.id } == false)
+    }
+
     @Test func dashboardAndListAgreeOnTodaysUpcomingReservations() async throws {
         let evening = Reservation(area: .partyRoom, date: today, startTime: "19:00", endTime: "23:00", status: .confirmed)
         let morning = Reservation(area: .pool, date: today, startTime: "09:00", endTime: "10:00", status: .confirmed)

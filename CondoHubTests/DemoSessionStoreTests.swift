@@ -65,6 +65,43 @@ struct DemoSessionStoreTests {
         #expect(try await repository.getVisitors().count == 2)
     }
 
+    @Test func composedReservationFormStillOpensOnTheSeededConflict() async throws {
+        let store = DemoSessionStore()
+        let container = DependencyContainer(
+            configuration: APIConfiguration(
+                baseURL: URL(string: APIConfiguration.defaultBaseURLString)!,
+                useMockData: true
+            ),
+            demoSessionStore: store
+        )
+        let seeded = try #require(store.reservations.first)
+        let viewModel = container.makeReservationsViewModel()
+        let form = viewModel.makeFormConfiguration()
+
+        #expect(form == ReservationFormConfiguration(
+            area: .partyRoom, date: seeded.date, startTime: "19:00", endTime: "23:00", isDemo: true
+        ))
+        #expect(viewModel.getAvailableTimeSlots(for: form.area, date: form.date).contains(form.startTime))
+        #expect(viewModel.getEndTimeOptions(for: form.area, startTime: form.startTime).contains(form.endTime))
+        #expect(await viewModel.checkAvailability(
+            for: form.area, date: form.date, startTime: form.startTime, endTime: form.endTime
+        ) == false)
+    }
+
+    @Test func reservationViewModelKeepsInjectedFormConfiguration() {
+        let configuration = ReservationFormConfiguration(
+            area: .pool, date: Date(timeIntervalSince1970: 1_800_000_000),
+            startTime: "06:30", endTime: "07:30", isDemo: false
+        )
+        let viewModel = ReservationsViewModel(
+            reservationRepository: MockReservationRepository(),
+            reservationsUseCase: ReservationsUseCase(),
+            formConfiguration: { configuration }
+        )
+
+        #expect(viewModel.makeFormConfiguration() == configuration)
+    }
+
     @Test func reservationRulesRejectOverlapAndAllowOpenSlots() async throws {
         let store = DemoSessionStore()
         let repository = MockReservationRepository(demoSessionStore: store)
