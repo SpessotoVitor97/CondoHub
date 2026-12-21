@@ -133,5 +133,5 @@ struct MainTabView: View {
 
 #Preview {
     MainTabView()
-        .environmentObject(MockAuthService(isAuthenticated: true))
+        .environmentObject(MockAuthService(isAuthenticated: true) as AuthService)
 }

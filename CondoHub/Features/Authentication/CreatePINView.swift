@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct CreatePINView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @State private var pin: String = ""
     @State private var confirmPin: String = ""
     @State private var errorMessage: String?

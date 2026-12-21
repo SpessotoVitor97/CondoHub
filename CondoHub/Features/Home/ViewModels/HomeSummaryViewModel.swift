@@ -24,7 +24,7 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
     private let paymentRepository: PaymentRepositoryProtocol
     private let maintenanceRepository: MaintenanceRepositoryProtocol
     private let homeUseCase: HomeUseCaseProtocol
-    private let authService: MockAuthService
+    private let authService: AuthService
     private let apartmentRepository: ApartmentRepositoryProtocol?
     
     // MARK: - Initialization
@@ -32,7 +32,7 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
         paymentRepository: PaymentRepositoryProtocol,
         maintenanceRepository: MaintenanceRepositoryProtocol,
         homeUseCase: HomeUseCaseProtocol,
-        authService: MockAuthService,
+        authService: AuthService,
         apartmentRepository: ApartmentRepositoryProtocol? = nil
     ) {
         self.paymentRepository = paymentRepository
@@ -71,5 +71,13 @@ class HomeSummaryViewModel: HomeSummaryViewModelProtocol {
     
     func updateGreeting() {
         greetingText = homeUseCase.getGreeting(for: authService.currentUser)
+    }
+
+    func clearData() {
+        userApartment = nil
+        outstandingBalance = 0
+        activeMaintenanceCount = 0
+        greetingText = "Olá"
+        error = nil
     }
 }

@@ -141,6 +141,9 @@ struct ReservationsView: View {
                     slotsForArea: { area, date in
                         viewModel.getAvailableTimeSlots(for: area, date: date)
                     },
+                    bookedSlotsForArea: { area, date in
+                        await viewModel.getBookedSlots(for: area, date: date)
+                    },
                     checkAvailability: { area, date, startTime, endTime in
                         await viewModel.checkAvailability(
                             for: area,
@@ -328,16 +331,21 @@ struct ReservationDetailView: View {
 struct AddReservationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var area: ReservationArea = .partyRoom
-    @State private var date = DependencyContainer.shared.demoSessionStore.reservations.first?.date ?? Date()
+    @State private var date = DependencyContainer.shared.isUsingMockData
+        ? (DependencyContainer.shared.demoSessionStore.reservations.first?.date ?? Date())
+        : Date()
     @State private var startTime = "19:00"
     @State private var endTime = "23:00"
     @State private var isSaving = false
     @State private var isCheckingAvailability = false
     @State private var isAvailable: Bool?
+    @State private var bookedSlots: [ReservationBookedSlot] = []
     @State private var saveError: String?
     @State private var savedReservation: Reservation?
+    @State private var selectedApartment: Apartment?
 
     let slotsForArea: (ReservationArea, Date) -> [String]
+    var bookedSlotsForArea: (ReservationArea, Date) async -> [ReservationBookedSlot] = { _, _ in [] }
     let checkAvailability: (ReservationArea, Date, String, String) async -> Bool
     let onSave: (Reservation) async -> Reservation?
 
@@ -350,7 +358,7 @@ struct AddReservationView: View {
                     reservationForm
                 }
             }
-            .navigationTitle(savedReservation == nil ? "Nova reserva" : "Reserva confirmada")
+            .navigationTitle(navigationTitleText)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if savedReservation == nil {
@@ -377,6 +385,9 @@ struct AddReservationView: View {
 
     private var reservationForm: some View {
         Form {
+            if StaffRoleHelper.requiresApartmentSelection {
+                ApartmentPickerSection(selectedApartment: $selectedApartment)
+            }
             Section {
                 Picker("Área", selection: $area) {
                     ForEach(ReservationArea.allCases, id: \.self) { option in
@@ -429,6 +440,22 @@ struct AddReservationView: View {
                         .accessibilityIdentifier("reservation.availability")
                 }
 
+                if !bookedSlots.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Horários ocupados nesta data")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.secondaryText)
+                        ForEach(bookedSlots, id: \.self) { slot in
+                            Label("\(slot.startTime) – \(slot.endTime) · Ocupado", systemImage: "clock.badge.xmark")
+                                .font(.caption)
+                                .foregroundColor(.secondaryText)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .accessibilityIdentifier("reservation.bookedSlots")
+                }
+
                 Text("Taxa: \(Formatter.shared.formatCurrency(area.fee))")
                     .font(.caption)
                     .foregroundColor(.secondaryText)
@@ -450,11 +477,17 @@ struct AddReservationView: View {
         }
     }
 
+    private var navigationTitleText: String {
+        guard let savedReservation else { return "Nova reserva" }
+        return savedReservation.status == .confirmed ? "Reserva confirmada" : "Reserva pendente"
+    }
+
     private func reservationConfirmation(_ reservation: Reservation) -> some View {
-        VStack(spacing: Spacing.lg) {
-            Image(systemName: "checkmark.seal.fill")
+        let isConfirmed = reservation.status == .confirmed
+        return VStack(spacing: Spacing.lg) {
+            Image(systemName: isConfirmed ? "checkmark.seal.fill" : "clock.badge.questionmark.fill")
                 .font(.system(size: 52))
-                .foregroundColor(.brandGreen)
+                .foregroundColor(isConfirmed ? .brandGreen : .brandOrange)
                 .accessibilityHidden(true)
             Text(reservation.area.displayName)
                 .font(.title2)
@@ -465,7 +498,7 @@ struct AddReservationView: View {
                 .multilineTextAlignment(.center)
             Card {
                 VStack(spacing: Spacing.sm) {
-                    Text("Código demonstrativo")
+                    Text(DependencyContainer.shared.isUsingMockData ? "Código demonstrativo" : "Código da reserva")
                         .font(.caption)
                         .foregroundColor(.secondaryText)
                     Text(reservation.reservationCode)
@@ -475,12 +508,22 @@ struct AddReservationView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            Text("Esta confirmação é apenas uma demonstração.")
+            Text(confirmationFootnote(for: reservation))
                 .font(.footnote)
                 .foregroundColor(.secondaryText)
+                .multilineTextAlignment(.center)
             PrimaryButton(title: "Concluir", action: { dismiss() })
         }
         .padding(Spacing.lg)
+    }
+
+    private func confirmationFootnote(for reservation: Reservation) -> String {
+        if DependencyContainer.shared.isUsingMockData {
+            return "Esta confirmação é apenas uma demonstração."
+        }
+        return reservation.status == .confirmed
+            ? "Sua reserva está confirmada."
+            : "Reserva pendente de confirmação pela administração."
     }
 
     private var startTimeOptions: [String] {
@@ -498,7 +541,8 @@ struct AddReservationView: View {
 
     private var canSave: Bool {
         !isSaving && !isCheckingAvailability &&
-        isAvailable == true && !startTimeOptions.isEmpty && startTime < endTime
+        isAvailable == true && !startTimeOptions.isEmpty && startTime < endTime &&
+        (!StaffRoleHelper.requiresApartmentSelection || selectedApartment != nil)
     }
 
     private func selectionChanged() {
@@ -522,6 +566,7 @@ struct AddReservationView: View {
     }
 
     private func refreshAvailability() async {
+        bookedSlots = await bookedSlotsForArea(area, date)
         guard startTime < endTime, !startTimeOptions.isEmpty else {
             isAvailable = false
             return

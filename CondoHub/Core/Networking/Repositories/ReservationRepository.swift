@@ -7,6 +7,11 @@
 
 import Foundation
 
+struct ReservationBookedSlot: Equatable, Hashable, Sendable {
+    let startTime: String
+    let endTime: String
+}
+
 protocol ReservationRepositoryProtocol {
     func getReservations() async throws -> [Reservation]
     func getReservation(id: UUID) async throws -> Reservation
@@ -14,6 +19,21 @@ protocol ReservationRepositoryProtocol {
     func cancelReservation(id: UUID) async throws
     func getUpcomingReservations() async throws -> [Reservation]
     func checkAvailability(area: ReservationArea, date: Date, startTime: String, endTime: String) async throws -> Bool
+    func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot]
+}
+
+extension ReservationRepositoryProtocol {
+    func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
+        let reservations = try await getReservations()
+        return reservations
+            .filter { reservation in
+                reservation.area == area &&
+                Calendar.current.isDate(reservation.date, inSameDayAs: date) &&
+                (reservation.status == .confirmed || reservation.status == .pending)
+            }
+            .map { ReservationBookedSlot(startTime: $0.startTime, endTime: $0.endTime) }
+            .sorted { $0.startTime < $1.startTime }
+    }
 }
 
 class MockReservationRepository: ReservationRepositoryProtocol {

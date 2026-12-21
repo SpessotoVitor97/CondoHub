@@ -77,7 +77,7 @@ struct DeliveriesView: View {
                                         viewModel.selectDelivery(delivery)
                                     }
                                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        if delivery.status == .readyForPickup {
+                                        if canMarkPickedUp && delivery.status == .readyForPickup {
                                             Button {
                                                 Task {
                                                     await viewModel.markAsPickedUp(delivery)
@@ -113,12 +113,26 @@ struct DeliveriesView: View {
                 await viewModel.loadDeliveries()
             }
             .sheet(item: $viewModel.selectedDelivery) { delivery in
-                DeliveryDetailView(delivery: delivery)
+                DeliveryDetailView(
+                    delivery: delivery,
+                    canMarkPickedUp: canMarkPickedUp,
+                    onMarkAsPickedUp: {
+                        await viewModel.markAsPickedUp(delivery)
+                    }
+                )
             }
         }
         .appPageBackground()
     }
     
+    private var canMarkPickedUp: Bool {
+        if DependencyContainer.shared.isUsingMockData {
+            return true
+        }
+        let role = DependencyContainer.shared.authService.currentUser?.role
+        return role == .staff || role == .administrator
+    }
+
     private var filteredDeliveries: [Delivery] {
         switch selectedTab {
         case .active:
@@ -193,6 +207,8 @@ struct DeliveryRow: View {
 // MARK: - Delivery Detail View
 struct DeliveryDetailView: View {
     let delivery: Delivery
+    var canMarkPickedUp: Bool = false
+    var onMarkAsPickedUp: (() async -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var isMarkingPickedUp = false
     
@@ -235,18 +251,26 @@ struct DeliveryDetailView: View {
                     
                     Spacer()
                     
-                    // Action button
+                    // Action button (staff/concierge only) or resident status note
                     if delivery.status == .readyForPickup {
-                        PrimaryButton(
-                            title: "Marcar como retirado",
-                            action: {
-                                Task {
-                                    await markAsPickedUp()
-                                }
-                            },
-                            isLoading: isMarkingPickedUp
-                        )
-                        .padding(.horizontal, Spacing.md)
+                        if canMarkPickedUp {
+                            PrimaryButton(
+                                title: "Marcar como retirado",
+                                action: {
+                                    Task {
+                                        await markAsPickedUp()
+                                    }
+                                },
+                                isLoading: isMarkingPickedUp
+                            )
+                            .padding(.horizontal, Spacing.md)
+                        } else {
+                            Text("Disponível na portaria. A equipe confirmará a retirada.")
+                                .font(.footnote)
+                                .foregroundColor(.secondaryText)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, Spacing.md)
+                        }
                     }
                 }
                 .padding(Spacing.md)
@@ -283,8 +307,7 @@ struct DeliveryDetailView: View {
     
     private func markAsPickedUp() async {
         isMarkingPickedUp = true
-        // In a real app, this would call the repository
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        await onMarkAsPickedUp?()
         isMarkingPickedUp = false
         dismiss()
     }

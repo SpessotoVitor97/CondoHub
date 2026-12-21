@@ -37,12 +37,21 @@ struct PaymentsView: View {
                 // Balance card
                 balanceCard
 
-                Text("Demonstração: nenhum pagamento será processado de verdade.")
-                    .font(.footnote)
-                    .foregroundColor(.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.top, Spacing.xs)
+                if isUsingMockData {
+                    Text("Demonstração: nenhum pagamento será processado de verdade.")
+                        .font(.footnote)
+                        .foregroundColor(.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.top, Spacing.xs)
+                } else if !canMarkAsPaid {
+                    Text("Inicie o pagamento pelo provedor; o status será atualizado após a confirmação.")
+                        .font(.footnote)
+                        .foregroundColor(.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.top, Spacing.xs)
+                }
 
                 // Tab selector
                 FilterTabs(
@@ -91,9 +100,14 @@ struct PaymentsView: View {
                                             Button {
                                                 viewModel.selectPaymentForProcessing(payment)
                                             } label: {
-                                                Label("Simular pagamento", systemImage: "creditcard")
+                                                Label(
+                                                    isUsingMockData
+                                                        ? "Simular pagamento"
+                                                        : (canMarkAsPaid ? "Marcar como pago" : "Pagar"),
+                                                    systemImage: "creditcard"
+                                                )
                                             }
-                                            .tint(.brandGreen)
+                                            .tint(canMarkAsPaid ? .brandGreen : .brandBlue)
                                         }
                                     }
                             }
@@ -121,12 +135,29 @@ struct PaymentsView: View {
                 await viewModel.loadPayments()
             }
             .sheet(item: $viewModel.selectedPayment) { payment in
-                PaymentDetailView(payment: payment)
+                PaymentDetailView(
+                    payment: payment,
+                    onStartPayment: (payment.status == .pending || payment.status == .overdue) ? {
+                        viewModel.selectedPayment = nil
+                        viewModel.selectPaymentForProcessing(payment)
+                    } : nil,
+                    actionButtonTitle: isUsingMockData
+                        ? "Simular pagamento"
+                        : (canMarkAsPaid ? "Marcar como pago" : "Pagar com provedor")
+                )
             }
             .sheet(isPresented: $viewModel.showingPaymentSheet) {
                 if let payment = viewModel.paymentToProcess {
-                    PaymentMethodSheet(payment: payment) { method in
-                        await viewModel.processPayment(payment, method: method)
+                    PaymentMethodSheet(
+                        payment: payment,
+                        mode: isUsingMockData
+                            ? .mockSimulation
+                            : (canMarkAsPaid ? .staffMarkPaid : .residentProviderFlow)
+                    ) { method in
+                        if !canMarkAsPaid && !isUsingMockData {
+                            return false
+                        }
+                        return await viewModel.processPayment(payment, method: method)
                     }
                 }
             }
@@ -175,6 +206,16 @@ struct PaymentsView: View {
         }
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.sm)
+    }
+
+    private var isUsingMockData: Bool {
+        DependencyContainer.shared.isUsingMockData
+    }
+
+    private var canMarkAsPaid: Bool {
+        guard !isUsingMockData else { return true }
+        let role = DependencyContainer.shared.authService.currentUser?.role
+        return role == .staff || role == .administrator
     }
 
     private var filteredPayments: [Payment] {
@@ -271,6 +312,8 @@ struct PaymentRow: View {
 // MARK: - Payment Detail View
 struct PaymentDetailView: View {
     let payment: Payment
+    var onStartPayment: (() -> Void)? = nil
+    var actionButtonTitle: String = "Pagar com provedor"
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -319,6 +362,13 @@ struct PaymentDetailView: View {
                     }
 
                     Spacer()
+
+                    if let onStartPayment {
+                        PrimaryButton(title: actionButtonTitle) {
+                            onStartPayment()
+                        }
+                        .accessibilityIdentifier("payment.startProviderFlow")
+                    }
                 }
                 .padding(Spacing.md)
             }
@@ -355,11 +405,19 @@ struct PaymentDetailView: View {
 
 // MARK: - Payment Method Sheet
 struct PaymentMethodSheet: View {
+    enum Mode {
+        case mockSimulation
+        case residentProviderFlow
+        case staffMarkPaid
+    }
+
     let payment: Payment
+    var mode: Mode = .mockSimulation
     let onMethodSelected: (PaymentMethod) async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var isProcessing = false
     @State private var showingConfirmation = false
+    @State private var selectedMethod: PaymentMethod?
     @State private var paymentError: String?
 
     var body: some View {
@@ -371,7 +429,7 @@ struct PaymentMethodSheet: View {
                         .font(.system(size: 64))
                         .foregroundColor(.brandBlue)
 
-                    Text("Simular pagamento")
+                    Text(sheetHeadline)
                         .font(.title2)
                         .fontWeight(.bold)
                         .foregroundColor(.text)
@@ -381,7 +439,7 @@ struct PaymentMethodSheet: View {
                         .fontWeight(.bold)
                         .foregroundColor(.brandBlue)
 
-                    Text("Nenhuma cobrança real será realizada.")
+                    Text(sheetSubtitle)
                         .font(.footnote)
                         .foregroundColor(.secondaryText)
                         .multilineTextAlignment(.center)
@@ -394,7 +452,7 @@ struct PaymentMethodSheet: View {
                     PaymentMethodButton(
                         icon: "qrcode",
                         title: "Pix",
-                        description: "Simulação de Pix",
+                        description: methodDescription(for: .pix),
                         color: .brandGreen
                     ) {
                         processPayment(.pix)
@@ -404,7 +462,7 @@ struct PaymentMethodSheet: View {
                     PaymentMethodButton(
                         icon: "creditcard",
                         title: "Cartão de crédito",
-                        description: "Simulação de cartão",
+                        description: methodDescription(for: .creditCard),
                         color: .brandBlue
                     ) {
                         processPayment(.creditCard)
@@ -414,7 +472,7 @@ struct PaymentMethodSheet: View {
                     PaymentMethodButton(
                         icon: "doc.text",
                         title: "Boleto",
-                        description: "Simulação de boleto",
+                        description: methodDescription(for: .bankSlip),
                         color: .brandOrange
                     ) {
                         processPayment(.bankSlip)
@@ -423,7 +481,7 @@ struct PaymentMethodSheet: View {
                 }
 
                 if isProcessing {
-                    ProgressView("Registrando simulação...")
+                    ProgressView(processingLabel)
                 }
 
                 if let paymentError {
@@ -446,15 +504,86 @@ struct PaymentMethodSheet: View {
                     }
                 }
             }
-            .alert("Pagamento simulado", isPresented: $showingConfirmation) {
+            .alert(confirmationTitle, isPresented: $showingConfirmation) {
                 Button("Concluir") { dismiss() }
             } message: {
-                Text("O status foi atualizado apenas nesta demonstração. Nenhuma cobrança foi realizada.")
+                Text(confirmationMessage)
+            }
+        }
+    }
+
+    private var sheetHeadline: String {
+        switch mode {
+        case .mockSimulation: return "Simular pagamento"
+        case .residentProviderFlow: return "Pagar com provedor"
+        case .staffMarkPaid: return "Registrar pagamento"
+        }
+    }
+
+    private var sheetSubtitle: String {
+        switch mode {
+        case .mockSimulation:
+            return "Nenhuma cobrança real será realizada."
+        case .residentProviderFlow:
+            return "Escolha o método para iniciar o pagamento no provedor. O status será atualizado automaticamente após a confirmação."
+        case .staffMarkPaid:
+            return "Selecione o método recebido para marcar esta cobrança como paga."
+        }
+    }
+
+    private var processingLabel: String {
+        switch mode {
+        case .mockSimulation: return "Registrando simulação..."
+        case .residentProviderFlow: return "Iniciando fluxo do provedor..."
+        case .staffMarkPaid: return "Registrando pagamento..."
+        }
+    }
+
+    private var confirmationTitle: String {
+        switch mode {
+        case .mockSimulation: return "Pagamento simulado"
+        case .residentProviderFlow: return "Fluxo de pagamento iniciado"
+        case .staffMarkPaid: return "Pagamento registrado"
+        }
+    }
+
+    private var confirmationMessage: String {
+        switch mode {
+        case .mockSimulation:
+            return "O status foi atualizado apenas nesta demonstração. Nenhuma cobrança foi realizada."
+        case .residentProviderFlow:
+            let methodName = selectedMethod?.displayName ?? "provedor"
+            return "Solicitação iniciada via \(methodName). A fatura permanece pendente até a confirmação do provedor de pagamento."
+        case .staffMarkPaid:
+            return "O pagamento foi marcado como pago no sistema."
+        }
+    }
+
+    private func methodDescription(for method: PaymentMethod) -> String {
+        switch mode {
+        case .mockSimulation:
+            switch method {
+            case .pix: return "Simulação de Pix"
+            case .creditCard: return "Simulação de cartão"
+            case .bankSlip: return "Simulação de boleto"
+            }
+        case .residentProviderFlow:
+            switch method {
+            case .pix: return "Gerar cobrança Pix no provedor"
+            case .creditCard: return "Pagar com cartão no provedor"
+            case .bankSlip: return "Emitir boleto no provedor"
+            }
+        case .staffMarkPaid:
+            switch method {
+            case .pix: return "Confirmar recebimento via Pix"
+            case .creditCard: return "Confirmar recebimento via cartão"
+            case .bankSlip: return "Confirmar recebimento via boleto"
             }
         }
     }
 
     private func processPayment(_ method: PaymentMethod) {
+        selectedMethod = method
         isProcessing = true
         paymentError = nil
         Task { @MainActor in
@@ -463,7 +592,14 @@ struct PaymentMethodSheet: View {
             if succeeded {
                 showingConfirmation = true
             } else {
-                paymentError = "Não foi possível registrar a simulação. Tente novamente."
+                switch mode {
+                case .mockSimulation:
+                    paymentError = "Não foi possível registrar a simulação. Tente novamente."
+                case .residentProviderFlow:
+                    paymentError = "O provedor de pagamento online ainda não está configurado neste ambiente. Nenhuma cobrança foi iniciada."
+                case .staffMarkPaid:
+                    paymentError = "Não foi possível registrar o pagamento. Tente novamente."
+                }
             }
         }
     }

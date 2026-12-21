@@ -32,27 +32,29 @@ struct WelcomeView: View {
             
             Spacer()
             
-            // Demo account info
-            VStack(spacing: Spacing.sm) {
-                HStack {
-                    Image(systemName: "info.circle")
-                        .foregroundColor(.brandBlue)
-                    Text("Conta demonstração disponível")
-                        .font(.caption)
-                        .foregroundColor(.secondaryText)
+            // Demo account info (only shown in mock/demo mode)
+            if DependencyContainer.shared.isUsingMockData {
+                VStack(spacing: Spacing.sm) {
+                    HStack {
+                        Image(systemName: "info.circle")
+                            .foregroundColor(.brandBlue)
+                        Text("Conta demonstração disponível")
+                            .font(.caption)
+                            .foregroundColor(.secondaryText)
+                    }
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("E-mail: resident@condohub.app")
+                            .font(.caption)
+                            .foregroundColor(.secondaryText)
+                        Text("Senha: Demo1234")
+                            .font(.caption)
+                            .foregroundColor(.secondaryText)
+                    }
+                    .padding(Spacing.sm)
+                    .background(Color.secondaryBackground)
+                    .cornerRadius(CornerRadius.sm)
                 }
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("E-mail: resident@condohub.app")
-                        .font(.caption)
-                        .foregroundColor(.secondaryText)
-                    Text("Senha: Demo1234")
-                        .font(.caption)
-                        .foregroundColor(.secondaryText)
-                }
-                .padding(Spacing.sm)
-                .background(Color.secondaryBackground)
-                .cornerRadius(CornerRadius.sm)
             }
             
             // Continue button

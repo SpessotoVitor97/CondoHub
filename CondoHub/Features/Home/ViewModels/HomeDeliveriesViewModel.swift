@@ -41,4 +41,10 @@ class HomeDeliveriesViewModel: HomeDeliveriesViewModelProtocol {
             self.error = .dataError("Não foi possível carregar as encomendas")
         }
     }
+
+    func clearData() {
+        deliveries = []
+        recentDeliveries = []
+        error = nil
+    }
 }

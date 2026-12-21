@@ -48,4 +48,12 @@ class HomeAnnouncementsViewModel: HomeAnnouncementsViewModelProtocol {
     func selectAnnouncement(_ announcement: Announcement) {
         selectedAnnouncement = announcement
     }
+
+    func clearData() {
+        announcements = []
+        importantAnnouncement = nil
+        recentAnnouncements = []
+        selectedAnnouncement = nil
+        error = nil
+    }
 }
