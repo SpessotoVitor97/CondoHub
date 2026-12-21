@@ -23,10 +23,13 @@ final class APIUserRepository: UserRepositoryProtocol {
     }
 
     func getCurrentUser() async throws -> User {
+        let requestToken = tokenStore.loadSession()?.accessToken
         let dto: APIUserDTO = try await apiClient.get("users/me")
         let pin = tokenStore.loadPIN()
         let user = dto.toModel(pin: pin)
-        if let existing = tokenStore.loadSession() {
+        if let requestToken,
+           let existing = tokenStore.loadSession(),
+           existing.accessToken == requestToken {
             let updated = PersistedAuthSession(
                 accessToken: existing.accessToken,
                 expiresAt: existing.expiresAt,

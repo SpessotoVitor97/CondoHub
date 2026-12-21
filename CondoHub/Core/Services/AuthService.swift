@@ -101,6 +101,7 @@ class AuthService: ObservableObject, AuthServiceProtocol {
     @MainActor
     func refreshSessionIfNeeded() async {
         guard isAuthenticated else { return }
+        let requestToken = tokenStore.loadSession()?.accessToken
         if let persisted = tokenStore.loadSession(), persisted.isExpired(asOf: now()) {
             handleUnauthorized()
             return
@@ -108,9 +109,11 @@ class AuthService: ObservableObject, AuthServiceProtocol {
         guard shouldRefreshFromServer else { return }
         do {
             let freshUser = try await userRepository.getCurrentUser()
+            guard tokenStore.loadSession()?.accessToken == requestToken else { return }
             currentUser = freshUser
         } catch let apiError as APIError {
-            if case .unauthorized = apiError {
+            if case .unauthorized = apiError,
+               tokenStore.loadSession()?.accessToken == requestToken {
                 handleUnauthorized()
             }
         } catch {
