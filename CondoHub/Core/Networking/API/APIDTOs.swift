@@ -306,17 +306,19 @@ struct APIReservationDTO: Decodable {
     let residentName: String?
     let notes: String?
 
-    func toModel() throws -> Reservation {
-        Reservation(
+    func toModel(timeZone: TimeZone) throws -> Reservation {
+        let reservation = Reservation(
             id: id,
             area: area,
-            date: try APIDateCodec.parseDateOnly(date),
+            date: try APIDateCodec.parseDateOnly(date, timeZone: timeZone),
             startTime: startTime,
             endTime: endTime,
             status: status,
             reservationCode: reservationCode,
             fee: fee
         )
+        reservation.facilityTimeZone = timeZone
+        return reservation
     }
 }
 

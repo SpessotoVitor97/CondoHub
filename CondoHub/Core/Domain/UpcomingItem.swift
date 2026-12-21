@@ -17,4 +17,5 @@ struct UpcomingItem: Identifiable {
     let date: Date
     let icon: String
     let color: Color
+    var timeZone: TimeZone?
 }

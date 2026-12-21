@@ -48,7 +48,11 @@ class Formatter {
         return currencyFormatter.string(from: NSNumber(value: value)) ?? "R$ 0,00"
     }
     
-    func formatDate(_ date: Date) -> String {
+    func formatDate(_ date: Date, timeZone: TimeZone? = nil) -> String {
+        if let timeZone, let formatter = dateFormatter.copy() as? DateFormatter {
+            formatter.timeZone = timeZone
+            return formatter.string(from: date)
+        }
         return dateFormatter.string(from: date)
     }
     
@@ -60,8 +64,11 @@ class Formatter {
         return dateTimeFormatter.string(from: date)
     }
     
-    func formatRelativeDate(_ date: Date) -> String {
-        let calendar = Calendar.current
+    func formatRelativeDate(_ date: Date, timeZone: TimeZone? = nil) -> String {
+        var calendar = Calendar.current
+        if let timeZone {
+            calendar.timeZone = timeZone
+        }
         let now = Date()
         
         if calendar.isDateInToday(date) {
@@ -73,7 +80,7 @@ class Formatter {
         } else if let days = calendar.dateComponents([.day], from: date, to: now).day, (1..<7).contains(days) {
             return "Há \(days) dias"
         } else {
-            return formatDate(date)
+            return formatDate(date, timeZone: timeZone)
         }
     }
     

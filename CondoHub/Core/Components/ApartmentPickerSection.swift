@@ -80,15 +80,36 @@ struct ApartmentPickerSection: View {
     }
 }
 
+enum StaffApartmentSearch {
+    static func query(
+        for input: String,
+        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async throws -> String {
+        let query = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !query.isEmpty {
+            try await sleep(.milliseconds(250))
+        }
+        try Task.checkCancellation()
+        return query
+    }
+}
+
 struct ApartmentSearchSheet: View {
+    private struct Search: Equatable {
+        let text: String
+        let retry: Int
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Binding var selectedApartment: Apartment?
     @State private var apartments: [Apartment] = []
     @State private var searchText = ""
-    @State private var isLoading = false
+    @State private var isLoading = true
     @State private var loadError: String?
+    @State private var retry = 0
 
     var body: some View {
+        let search = Search(text: searchText, retry: retry)
         NavigationStack {
             Group {
                 if isLoading {
@@ -100,11 +121,11 @@ struct ApartmentSearchSheet: View {
                             .foregroundColor(.brandRed)
                             .multilineTextAlignment(.center)
                         Button("Tentar novamente") {
-                            Task { await loadApartments() }
+                            retry += 1
                         }
                     }
                     .padding()
-                } else if filteredApartments.isEmpty {
+                } else if apartments.isEmpty {
                     EmptyState(
                         imageName: "building.2",
                         title: "Nenhum apartamento",
@@ -113,7 +134,7 @@ struct ApartmentSearchSheet: View {
                             : "Nenhum apartamento encontrado para \"\(searchText)\"."
                     )
                 } else {
-                    List(filteredApartments, id: \.id) { apartment in
+                    List(apartments, id: \.id) { apartment in
                         Button {
                             selectedApartment = apartment
                             DependencyContainer.shared.staffApartmentContext.selectedApartmentId = apartment.id
@@ -140,34 +161,29 @@ struct ApartmentSearchSheet: View {
             }
             .navigationTitle("Selecionar apartamento")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "Buscar por número ou bloco")
+            .searchable(text: $searchText, prompt: "Buscar por número, bloco ou morador")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancelar") { dismiss() }
                 }
             }
-            .task {
-                await loadApartments()
+            .task(id: search) {
+                await loadApartments(query: search.text)
             }
         }
     }
 
-    private var filteredApartments: [Apartment] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !query.isEmpty else { return apartments }
-        return apartments.filter { apartment in
-            apartment.number.lowercased().contains(query) ||
-            apartment.building.lowercased().contains(query) ||
-            "\(apartment.floor)".contains(query)
-        }
-    }
-
-    private func loadApartments() async {
+    private func loadApartments(query: String) async {
+        guard !Task.isCancelled else { return }
         isLoading = true
         loadError = nil
         do {
-            apartments = try await DependencyContainer.shared.apartmentRepository.getApartments()
+            let trimmed = try await StaffApartmentSearch.query(for: query)
+            let results = try await DependencyContainer.shared.apartmentRepository.searchApartments(query: trimmed)
+            try Task.checkCancellation()
+            apartments = results
         } catch {
+            guard !Task.isCancelled else { return }
             loadError = "Não foi possível carregar a lista de apartamentos."
         }
         isLoading = false

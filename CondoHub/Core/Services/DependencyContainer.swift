@@ -97,8 +97,10 @@ class DependencyContainer {
         let resolvedNotificationRepository: NotificationRepositoryProtocol
         let resolvedCommunityRepository: CommunityRepositoryProtocol
         let resolvedAuthService: AuthService
+        let facilityTimeZone: FacilityTimeZone?
 
         if configuration.useMockData {
+            facilityTimeZone = nil
             resolvedUserRepository = userRepository ?? MockUserRepository(demoSessionStore: demoSessionStore)
             resolvedApartmentRepository = apartmentRepository ?? MockApartmentRepository(demoSessionStore: demoSessionStore)
             resolvedVisitorRepository = visitorRepository ?? MockVisitorRepository(demoSessionStore: demoSessionStore)
@@ -121,6 +123,11 @@ class DependencyContainer {
                 session: urlSession,
                 tokenProvider: { resolvedTokenStore.loadSession()?.accessToken }
             )
+            let settings = FacilityTimeZone(
+                apiClient: apiClient,
+                tokenProvider: { resolvedTokenStore.loadSession()?.accessToken }
+            )
+            facilityTimeZone = settings
 
             resolvedUserRepository = userRepository ?? APIUserRepository(
                 apiClient: apiClient,
@@ -162,7 +169,8 @@ class DependencyContainer {
             resolvedReservationRepository = reservationRepository ?? APIReservationRepository(
                 apiClient: apiClient,
                 apartmentIdProvider: staffApartmentIdProvider,
-                roleProvider: roleProvider
+                roleProvider: roleProvider,
+                resolveTimeZone: settings.resolve
             )
             resolvedAnnouncementRepository = announcementRepository ?? APIAnnouncementRepository(apiClient: apiClient)
             resolvedDocumentRepository = documentRepository ?? APIDocumentRepository(apiClient: apiClient)
@@ -250,6 +258,7 @@ class DependencyContainer {
         let apartmentContext = self.staffApartmentContext
         resolvedAuthService.onSessionCleared = { [weak coordinatorViewModel] in
             apartmentContext.clear()
+            facilityTimeZone?.clear()
             coordinatorViewModel?.clearData()
         }
     }

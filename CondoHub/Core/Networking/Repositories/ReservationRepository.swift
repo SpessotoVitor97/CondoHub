@@ -13,6 +13,7 @@ struct ReservationBookedSlot: Equatable, Hashable, Sendable {
 }
 
 protocol ReservationRepositoryProtocol {
+    func facilityTimeZone() async -> TimeZone
     func getReservations() async throws -> [Reservation]
     func getReservation(id: UUID) async throws -> Reservation
     func createReservation(_ reservation: Reservation) async throws -> Reservation
@@ -23,6 +24,10 @@ protocol ReservationRepositoryProtocol {
 }
 
 extension ReservationRepositoryProtocol {
+    func facilityTimeZone() async -> TimeZone {
+        .current
+    }
+
     func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
         let reservations = try await getReservations()
         return reservations

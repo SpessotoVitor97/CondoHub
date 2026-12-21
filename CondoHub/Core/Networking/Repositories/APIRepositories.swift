@@ -127,8 +127,10 @@ final class APIApartmentRepository: ApartmentRepositoryProtocol {
         self.tokenStore = tokenStore
     }
 
-    func getApartments() async throws -> [Apartment] {
-        let dtos: [APIApartmentDTO] = try await apiClient.getAllPages("apartments")
+    func searchApartments(query: String) async throws -> [Apartment] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let queryItems = trimmed.isEmpty ? [] : [URLQueryItem(name: "q", value: trimmed)]
+        let dtos: [APIApartmentDTO] = try await apiClient.getAllPages("apartments/search", queryItems: queryItems)
         return dtos.map { $0.toModel() }
             .sorted {
                 if $0.building != $1.building {
@@ -412,28 +414,37 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     private let now: () -> Date
     private let apartmentIdProvider: () -> UUID?
     private let roleProvider: () -> UserRole?
+    private let resolveTimeZone: () async -> TimeZone
 
     init(
         apiClient: APIClientProtocol,
         now: @escaping () -> Date = Date.init,
         apartmentIdProvider: @escaping () -> UUID? = { nil },
-        roleProvider: @escaping () -> UserRole? = { nil }
+        roleProvider: @escaping () -> UserRole? = { nil },
+        resolveTimeZone: @escaping () async -> TimeZone = { .current }
     ) {
         self.apiClient = apiClient
         self.now = now
         self.apartmentIdProvider = apartmentIdProvider
         self.roleProvider = roleProvider
+        self.resolveTimeZone = resolveTimeZone
+    }
+
+    func facilityTimeZone() async -> TimeZone {
+        await resolveTimeZone()
     }
 
     func getReservations() async throws -> [Reservation] {
+        let timeZone = await facilityTimeZone()
         let dtos: [APIReservationDTO] = try await apiClient.getAllPages("reservations")
-        return try dtos.map { try $0.toModel() }
+        return try dtos.map { try $0.toModel(timeZone: timeZone) }
             .sorted { $0.date > $1.date }
     }
 
     func getReservation(id: UUID) async throws -> Reservation {
+        let timeZone = await facilityTimeZone()
         let dto: APIReservationDTO = try await apiClient.get("reservations/\(id.uuidString.lowercased())")
-        return try dto.toModel()
+        return try dto.toModel(timeZone: timeZone)
     }
 
     func createReservation(_ reservation: Reservation) async throws -> Reservation {
@@ -450,14 +461,14 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
         let payload = APICreateReservationRequest(
             apartmentId: apartmentId,
             area: reservation.area,
-            date: APIDateCodec.formatDateOnly(reservation.date),
+            date: APIDateCodec.formatDateOnly(reservation.date, timeZone: await facilityTimeZone()),
             startTime: reservation.startTime,
             endTime: reservation.endTime,
             numberOfPeople: 1,
             notes: nil
         )
         let dto: APIReservationDTO = try await apiClient.post("reservations", body: payload)
-        return try dto.toModel()
+        return try dto.toModel(timeZone: await facilityTimeZone())
     }
 
     func cancelReservation(id: UUID) async throws {
@@ -473,9 +484,10 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
+        let timeZone = await facilityTimeZone()
         let query = [
             URLQueryItem(name: "area", value: area.rawValue),
-            URLQueryItem(name: "date", value: APIDateCodec.formatDateOnly(date))
+            URLQueryItem(name: "date", value: APIDateCodec.formatDateOnly(date, timeZone: timeZone))
         ]
         do {
             let response: APIReservationAvailabilityResponse = try await apiClient.get(
@@ -487,21 +499,24 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
                 .sorted { $0.startTime < $1.startTime }
         } catch let apiError as APIError {
             if case .notFound = apiError {
-                return try await fallbackBookedSlotsFromReservations(area: area, date: date)
+                return try await fallbackBookedSlotsFromReservations(area: area, date: date, timeZone: timeZone)
             }
             if case .httpError(let code, _) = apiError, code == 405 || code == 501 {
-                return try await fallbackBookedSlotsFromReservations(area: area, date: date)
+                return try await fallbackBookedSlotsFromReservations(area: area, date: date, timeZone: timeZone)
             }
             throw apiError
         }
     }
 
-    private func fallbackBookedSlotsFromReservations(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
+    private func fallbackBookedSlotsFromReservations(
+        area: ReservationArea, date: Date, timeZone: TimeZone
+    ) async throws -> [ReservationBookedSlot] {
         let reservations = try await getReservations()
+        let calendar = ReservationSchedule.calendar(in: timeZone)
         return reservations
             .filter { reservation in
                 reservation.area == area &&
-                Calendar.current.isDate(reservation.date, inSameDayAs: date) &&
+                calendar.isDate(reservation.date, inSameDayAs: date) &&
                 (reservation.status == .confirmed || reservation.status == .pending)
             }
             .map { ReservationBookedSlot(startTime: $0.startTime, endTime: $0.endTime) }
@@ -509,9 +524,10 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func checkAvailability(area: ReservationArea, date: Date, startTime: String, endTime: String) async throws -> Bool {
+        let calendar = ReservationSchedule.calendar(in: await facilityTimeZone())
         guard isValidTimeRange(startTime: startTime, endTime: endTime),
               isWithinOpeningHours(area: area, startTime: startTime, endTime: endTime),
-              let start = ReservationSchedule.date(on: date, time: startTime),
+              let start = ReservationSchedule.date(on: date, time: startTime, calendar: calendar),
               start >= now() else {
             return false
         }

@@ -79,6 +79,7 @@ final class Reservation {
     var status: ReservationStatus
     var reservationCode: String
     var fee: Double
+    @Transient var facilityTimeZone: TimeZone? = nil
     
     init(id: UUID = UUID(), area: ReservationArea, date: Date, startTime: String, endTime: String, status: ReservationStatus = .confirmed, reservationCode: String = "", fee: Double = 0.0) {
         self.id = id

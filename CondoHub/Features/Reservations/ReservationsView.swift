@@ -138,6 +138,7 @@ struct ReservationsView: View {
             }
             .sheet(isPresented: $viewModel.showingAddReservation) {
                 AddReservationView(
+                    resolveTimeZone: viewModel.facilityTimeZone,
                     slotsForArea: { area, date in
                         viewModel.getAvailableTimeSlots(for: area, date: date)
                     },
@@ -202,7 +203,7 @@ struct ReservationRow: View {
                     .font(.headline)
                     .foregroundColor(.text)
 
-                Text(Formatter.shared.formatDate(reservation.date))
+                Text(Formatter.shared.formatDate(reservation.date, timeZone: reservation.facilityTimeZone))
                     .font(.caption)
                     .foregroundColor(.secondaryText)
 
@@ -272,7 +273,7 @@ struct ReservationDetailView: View {
                     // Details
                     VStack(spacing: Spacing.md) {
                         DetailRow(label: "Área", value: reservation.area.displayName)
-                        DetailRow(label: "Data", value: Formatter.shared.formatDate(reservation.date))
+                        DetailRow(label: "Data", value: Formatter.shared.formatDate(reservation.date, timeZone: reservation.facilityTimeZone))
                         DetailRow(label: "Horário", value: "\(reservation.startTime) - \(reservation.endTime)")
                         DetailRow(label: "Código", value: reservation.reservationCode)
                         DetailRow(label: "Taxa", value: Formatter.shared.formatCurrency(reservation.fee))
@@ -343,7 +344,9 @@ struct AddReservationView: View {
     @State private var saveError: String?
     @State private var savedReservation: Reservation?
     @State private var selectedApartment: Apartment?
+    @State private var facilityTimeZone: TimeZone?
 
+    let resolveTimeZone: () async -> TimeZone
     let slotsForArea: (ReservationArea, Date) -> [String]
     var bookedSlotsForArea: (ReservationArea, Date) async -> [ReservationBookedSlot] = { _, _ in [] }
     let checkAvailability: (ReservationArea, Date, String, String) async -> Bool
@@ -354,8 +357,10 @@ struct AddReservationView: View {
             Group {
                 if let savedReservation {
                     reservationConfirmation(savedReservation)
-                } else {
+                } else if facilityTimeZone != nil {
                     reservationForm
+                } else {
+                    LoadingView(message: "Carregando reservas...")
                 }
             }
             .navigationTitle(navigationTitleText)
@@ -367,12 +372,13 @@ struct AddReservationView: View {
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Button("Salvar") { saveReservation() }
-                            .disabled(!canSave)
+                            .disabled(facilityTimeZone == nil || !canSave)
                             .accessibilityIdentifier("reservation.save")
                     }
                 }
             }
             .task {
+                facilityTimeZone = await resolveTimeZone()
                 normalizeTimeSelection()
                 await refreshAvailability()
             }
@@ -384,7 +390,8 @@ struct AddReservationView: View {
     }
 
     private var reservationForm: some View {
-        Form {
+        let calendar = ReservationSchedule.calendar(in: facilityTimeZone ?? .current)
+        return Form {
             if StaffRoleHelper.requiresApartmentSelection {
                 ApartmentPickerSection(selectedApartment: $selectedApartment)
             }
@@ -402,9 +409,11 @@ struct AddReservationView: View {
                 DatePicker(
                     "Data",
                     selection: $date,
-                    in: Calendar.current.startOfDay(for: Date())...,
+                    in: calendar.startOfDay(for: Date())...,
                     displayedComponents: .date
                 )
+                .environment(\.calendar, calendar)
+                .environment(\.timeZone, calendar.timeZone)
                 .accessibilityIdentifier("reservation.date")
 
                 if startTimeOptions.isEmpty {
@@ -492,7 +501,7 @@ struct AddReservationView: View {
             Text(reservation.area.displayName)
                 .font(.title2)
                 .fontWeight(.bold)
-            Text("\(Formatter.shared.formatDate(reservation.date)) · \(reservation.startTime)–\(reservation.endTime)")
+            Text("\(Formatter.shared.formatDate(reservation.date, timeZone: reservation.facilityTimeZone)) · \(reservation.startTime)–\(reservation.endTime)")
                 .font(.subheadline)
                 .foregroundColor(.secondaryText)
                 .multilineTextAlignment(.center)

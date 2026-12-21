@@ -36,6 +36,10 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
     }
 
     // MARK: - Public Methods
+    func facilityTimeZone() async -> TimeZone {
+        await reservationRepository.facilityTimeZone()
+    }
+
     func loadReservations() async {
         isLoading = true
         error = nil
