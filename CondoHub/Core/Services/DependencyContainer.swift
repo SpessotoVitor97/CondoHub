@@ -138,7 +138,8 @@ class DependencyContainer {
             resolvedMaintenanceRepository = maintenanceRepository ?? APIMaintenanceRepository(apiClient: apiClient)
             resolvedPaymentRepository = paymentRepository ?? APIPaymentRepository(
                 apiClient: apiClient,
-                apartmentIdProvider: { resolvedTokenStore.loadSession()?.user.apartmentId }
+                apartmentIdProvider: { resolvedTokenStore.loadSession()?.user.apartmentId },
+                roleProvider: { resolvedTokenStore.loadSession()?.user.role }
             )
             resolvedReservationRepository = reservationRepository ?? APIReservationRepository(apiClient: apiClient)
             resolvedAnnouncementRepository = announcementRepository ?? APIAnnouncementRepository(apiClient: apiClient)

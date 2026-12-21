@@ -310,13 +310,16 @@ final class APIDeliveryRepository: DeliveryRepositoryProtocol {
 final class APIPaymentRepository: PaymentRepositoryProtocol {
     private let apiClient: APIClientProtocol
     private let apartmentIdProvider: () -> UUID?
+    private let roleProvider: () -> UserRole?
 
     init(
         apiClient: APIClientProtocol,
-        apartmentIdProvider: @escaping () -> UUID? = { nil }
+        apartmentIdProvider: @escaping () -> UUID? = { nil },
+        roleProvider: @escaping () -> UserRole? = { nil }
     ) {
         self.apiClient = apiClient
         self.apartmentIdProvider = apartmentIdProvider
+        self.roleProvider = roleProvider
     }
 
     func getPayments() async throws -> [Payment] {
@@ -345,6 +348,9 @@ final class APIPaymentRepository: PaymentRepositoryProtocol {
     }
 
     func processPayment(id: UUID, method: PaymentMethod) async throws -> Payment {
+        if roleProvider() == .resident {
+            throw APIError.forbidden("Moradores não podem marcar pagamentos como pagos; utilize o fluxo do provedor.")
+        }
         let payload = APIUpdatePaymentRequest(
             status: .paid,
             paidDate: APIDateCodec.formatDateTime(Date()),
