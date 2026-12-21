@@ -8,7 +8,13 @@
 import Foundation
 
 class DependencyContainer {
+    let configuration: APIConfiguration
     let demoSessionStore: DemoSessionStore
+    let tokenStore: TokenStoreProtocol
+
+    var isUsingMockData: Bool {
+        configuration.useMockData
+    }
 
     // Repositories
     let userRepository: UserRepositoryProtocol
@@ -24,7 +30,7 @@ class DependencyContainer {
     let communityRepository: CommunityRepositoryProtocol
 
     // Services
-    let authService: MockAuthService
+    let authService: AuthService
     let notificationService: NotificationServiceProtocol
 
     // Use Cases
@@ -43,6 +49,9 @@ class DependencyContainer {
     let homeCoordinatorViewModel: HomeCoordinatorViewModel
 
     init(
+        configuration: APIConfiguration = .current,
+        tokenStore: TokenStoreProtocol? = nil,
+        urlSession: URLSession = .shared,
         demoSessionStore: DemoSessionStore = DemoSessionStore(),
         userRepository: UserRepositoryProtocol? = nil,
         apartmentRepository: ApartmentRepositoryProtocol? = nil,
@@ -55,7 +64,7 @@ class DependencyContainer {
         documentRepository: DocumentRepositoryProtocol? = nil,
         notificationRepository: NotificationRepositoryProtocol? = nil,
         communityRepository: CommunityRepositoryProtocol? = nil,
-        authService: MockAuthService? = nil,
+        authService: AuthService? = nil,
         notificationService: NotificationServiceProtocol = MockNotificationService(),
         homeUseCase: HomeUseCaseProtocol = HomeUseCase(),
         deliveriesUseCase: DeliveriesUseCaseProtocol = DeliveriesUseCase(),
@@ -64,24 +73,87 @@ class DependencyContainer {
         paymentsUseCase: PaymentsUseCaseProtocol = PaymentsUseCase(),
         visitorsUseCase: VisitorsUseCaseProtocol = VisitorsUseCase()
     ) {
-        let resolvedUserRepository = userRepository ?? MockUserRepository(demoSessionStore: demoSessionStore)
-        let resolvedApartmentRepository = apartmentRepository ?? MockApartmentRepository(demoSessionStore: demoSessionStore)
-        let resolvedVisitorRepository = visitorRepository ?? MockVisitorRepository(demoSessionStore: demoSessionStore)
-        let resolvedDeliveryRepository = deliveryRepository ?? MockDeliveryRepository(demoSessionStore: demoSessionStore)
-        let resolvedMaintenanceRepository = maintenanceRepository ?? MockMaintenanceRepository(demoSessionStore: demoSessionStore)
-        let resolvedPaymentRepository = paymentRepository ?? MockPaymentRepository(demoSessionStore: demoSessionStore)
-        let resolvedReservationRepository = reservationRepository ?? MockReservationRepository(demoSessionStore: demoSessionStore)
-        let resolvedAnnouncementRepository = announcementRepository ?? MockAnnouncementRepository()
-        let resolvedDocumentRepository = documentRepository ?? MockDocumentRepository()
-        let resolvedNotificationRepository = notificationRepository ?? MockNotificationRepository()
-        let resolvedCommunityRepository = communityRepository ?? MockCommunityRepository()
-        let resolvedAuthService = authService ?? MockAuthService(
-            userRepository: resolvedUserRepository,
-            isAuthenticated: true,
-            currentUser: demoSessionStore.currentUser
-        )
-
+        self.configuration = configuration
         self.demoSessionStore = demoSessionStore
+
+        let resolvedTokenStore: TokenStoreProtocol = tokenStore
+            ?? (configuration.useMockData ? InMemoryTokenStore() : KeychainTokenStore())
+        if ProcessInfo.processInfo.arguments.contains("--reset-auth-session") {
+            resolvedTokenStore.clearSession()
+            resolvedTokenStore.clearPIN()
+        }
+        self.tokenStore = resolvedTokenStore
+
+        let resolvedUserRepository: UserRepositoryProtocol
+        let resolvedApartmentRepository: ApartmentRepositoryProtocol
+        let resolvedVisitorRepository: VisitorRepositoryProtocol
+        let resolvedDeliveryRepository: DeliveryRepositoryProtocol
+        let resolvedMaintenanceRepository: MaintenanceRepositoryProtocol
+        let resolvedPaymentRepository: PaymentRepositoryProtocol
+        let resolvedReservationRepository: ReservationRepositoryProtocol
+        let resolvedAnnouncementRepository: AnnouncementRepositoryProtocol
+        let resolvedDocumentRepository: DocumentRepositoryProtocol
+        let resolvedNotificationRepository: NotificationRepositoryProtocol
+        let resolvedCommunityRepository: CommunityRepositoryProtocol
+        let resolvedAuthService: AuthService
+
+        if configuration.useMockData {
+            resolvedUserRepository = userRepository ?? MockUserRepository(demoSessionStore: demoSessionStore)
+            resolvedApartmentRepository = apartmentRepository ?? MockApartmentRepository(demoSessionStore: demoSessionStore)
+            resolvedVisitorRepository = visitorRepository ?? MockVisitorRepository(demoSessionStore: demoSessionStore)
+            resolvedDeliveryRepository = deliveryRepository ?? MockDeliveryRepository(demoSessionStore: demoSessionStore)
+            resolvedMaintenanceRepository = maintenanceRepository ?? MockMaintenanceRepository(demoSessionStore: demoSessionStore)
+            resolvedPaymentRepository = paymentRepository ?? MockPaymentRepository(demoSessionStore: demoSessionStore)
+            resolvedReservationRepository = reservationRepository ?? MockReservationRepository(demoSessionStore: demoSessionStore)
+            resolvedAnnouncementRepository = announcementRepository ?? MockAnnouncementRepository()
+            resolvedDocumentRepository = documentRepository ?? MockDocumentRepository()
+            resolvedNotificationRepository = notificationRepository ?? MockNotificationRepository()
+            resolvedCommunityRepository = communityRepository ?? MockCommunityRepository()
+            resolvedAuthService = authService ?? MockAuthService(
+                userRepository: resolvedUserRepository,
+                isAuthenticated: true,
+                currentUser: demoSessionStore.currentUser
+            )
+        } else {
+            let apiClient = URLSessionAPIClient(
+                configuration: configuration,
+                session: urlSession,
+                tokenProvider: { resolvedTokenStore.loadSession()?.accessToken }
+            )
+
+            resolvedUserRepository = userRepository ?? APIUserRepository(
+                apiClient: apiClient,
+                tokenStore: resolvedTokenStore
+            )
+            resolvedApartmentRepository = apartmentRepository ?? APIApartmentRepository(apiClient: apiClient)
+            resolvedVisitorRepository = visitorRepository ?? APIVisitorRepository(apiClient: apiClient)
+            resolvedDeliveryRepository = deliveryRepository ?? APIDeliveryRepository(
+                apiClient: apiClient,
+                apartmentIdProvider: { resolvedTokenStore.loadSession()?.user.apartmentId },
+                recipientNameProvider: { resolvedTokenStore.loadSession()?.user.name }
+            )
+            resolvedMaintenanceRepository = maintenanceRepository ?? APIMaintenanceRepository(apiClient: apiClient)
+            resolvedPaymentRepository = paymentRepository ?? APIPaymentRepository(
+                apiClient: apiClient,
+                apartmentIdProvider: { resolvedTokenStore.loadSession()?.user.apartmentId }
+            )
+            resolvedReservationRepository = reservationRepository ?? APIReservationRepository(apiClient: apiClient)
+            resolvedAnnouncementRepository = announcementRepository ?? APIAnnouncementRepository(apiClient: apiClient)
+            resolvedDocumentRepository = documentRepository ?? APIDocumentRepository(apiClient: apiClient)
+            resolvedNotificationRepository = notificationRepository ?? APINotificationRepository(apiClient: apiClient)
+            resolvedCommunityRepository = communityRepository ?? APICommunityRepository(apiClient: apiClient)
+            resolvedAuthService = authService ?? AuthService(
+                userRepository: resolvedUserRepository,
+                tokenStore: resolvedTokenStore
+            )
+
+            apiClient.onUnauthorized = { [weak resolvedAuthService] in
+                Task { @MainActor in
+                    resolvedAuthService?.handleUnauthorized()
+                }
+            }
+        }
+
         self.userRepository = resolvedUserRepository
         self.apartmentRepository = resolvedApartmentRepository
         self.visitorRepository = resolvedVisitorRepository
@@ -101,6 +173,7 @@ class DependencyContainer {
         self.maintenanceUseCase = maintenanceUseCase
         self.paymentsUseCase = paymentsUseCase
         self.visitorsUseCase = visitorsUseCase
+
         // Create section ViewModels
         let summaryViewModel = HomeSummaryViewModel(
             paymentRepository: resolvedPaymentRepository,
@@ -145,6 +218,7 @@ class DependencyContainer {
         self.homeCoordinatorViewModel = coordinatorViewModel
     }
 
+    @MainActor
     func resetDemoSession() {
         demoSessionStore.reset()
         (userRepository as? MockUserRepository)?.restoreDemoUser(demoSessionStore.currentUser)

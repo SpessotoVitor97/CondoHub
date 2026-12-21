@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct AppView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     
     var body: some View {
         Group {
@@ -22,10 +22,13 @@ struct AppView: View {
         }
         .animation(AppAnimations.fade, value: authService.isAuthenticated)
         .appPageBackground()
+        .task {
+            await authService.refreshSessionIfNeeded()
+        }
     }
 }
 
 #Preview {
     AppView()
-        .environmentObject(MockAuthService(isAuthenticated: true))
+        .environmentObject(MockAuthService(isAuthenticated: true) as AuthService)
 }

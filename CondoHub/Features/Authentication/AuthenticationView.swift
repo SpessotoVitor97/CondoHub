@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct AuthenticationView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @State private var currentScreen: AuthScreen = .welcome
     
     enum AuthScreen {
@@ -69,5 +69,5 @@ struct AuthenticationView: View {
 
 #Preview {
     AuthenticationView()
-        .environmentObject(MockAuthService())
+        .environmentObject(MockAuthService() as AuthService)
 }

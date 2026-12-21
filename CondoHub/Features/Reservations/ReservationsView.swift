@@ -328,7 +328,9 @@ struct ReservationDetailView: View {
 struct AddReservationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var area: ReservationArea = .partyRoom
-    @State private var date = DependencyContainer.shared.demoSessionStore.reservations.first?.date ?? Date()
+    @State private var date = DependencyContainer.shared.isUsingMockData
+        ? (DependencyContainer.shared.demoSessionStore.reservations.first?.date ?? Date())
+        : Date()
     @State private var startTime = "19:00"
     @State private var endTime = "23:00"
     @State private var isSaving = false

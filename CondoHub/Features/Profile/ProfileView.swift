@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProfileView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @StateObject private var viewModel: ProfileViewModel
     @State private var showingResetConfirmation = false
 
@@ -82,35 +82,37 @@ struct ProfileView: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: Spacing.md) {
-                        SectionHeader(title: "Sessão de demonstração", subtitle: "Os dados ficam apenas neste dispositivo.")
+                    if DependencyContainer.shared.isUsingMockData {
+                        VStack(alignment: .leading, spacing: Spacing.md) {
+                            SectionHeader(title: "Sessão de demonstração", subtitle: "Os dados ficam apenas neste dispositivo.")
 
-                        Button {
-                            showingResetConfirmation = true
-                        } label: {
-                            HStack(spacing: Spacing.md) {
-                                IconBadge(icon: "arrow.counterclockwise", color: .brandPrimary, size: 44)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("Reiniciar demonstração")
-                                        .font(.headline)
-                                        .foregroundColor(.text)
-                                    Text("Voltar aos dados de exemplo")
-                                        .font(.caption)
-                                        .foregroundColor(.secondaryText)
+                            Button {
+                                showingResetConfirmation = true
+                            } label: {
+                                HStack(spacing: Spacing.md) {
+                                    IconBadge(icon: "arrow.counterclockwise", color: .brandPrimary, size: 44)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Reiniciar demonstração")
+                                            .font(.headline)
+                                            .foregroundColor(.text)
+                                        Text("Voltar aos dados de exemplo")
+                                            .font(.caption)
+                                            .foregroundColor(.secondaryText)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundColor(.tertiaryText)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundColor(.tertiaryText)
+                                .padding(Spacing.md)
+                                .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous)
+                                        .stroke(Color.border, lineWidth: 1)
+                                }
                             }
-                            .padding(Spacing.md)
-                            .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: CornerRadius.md, style: .continuous)
-                                    .stroke(Color.border, lineWidth: 1)
-                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
 
                     Button(role: .destructive, action: handleSignOut) {
@@ -207,5 +209,5 @@ struct ProfileView: View {
 
 #Preview {
     ProfileView()
-        .environmentObject(MockAuthService(isAuthenticated: true))
+        .environmentObject(MockAuthService(isAuthenticated: true) as AuthService)
 }

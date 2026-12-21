@@ -24,7 +24,13 @@ struct DemoSessionStoreTests {
     }
 
     @Test func homeLoadsItsSeededDataOnTheFirstRequest() async throws {
-        let container = DependencyContainer(demoSessionStore: DemoSessionStore())
+        let container = DependencyContainer(
+            configuration: APIConfiguration(
+                baseURL: URL(string: APIConfiguration.defaultBaseURLString)!,
+                useMockData: true
+            ),
+            demoSessionStore: DemoSessionStore()
+        )
 
         await container.homeCoordinatorViewModel.loadAllData()
 

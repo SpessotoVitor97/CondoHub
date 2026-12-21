@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct NotificationPermissionView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @State private var isRequesting: Bool = false
     
     let notificationService = MockNotificationService()

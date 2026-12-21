@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct SignUpView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @State private var name: String = ""
     @State private var email: String = ""
     @State private var phone: String = ""
@@ -168,6 +168,9 @@ struct SignUpView: View {
                 _ = try await authService.signUp(name: name, email: email, phone: phone, password: password)
                 isLoading = false
                 onSignUpSuccess()
+            } catch let apiError as APIError {
+                isLoading = false
+                errorMessage = apiError.errorDescription ?? "Erro ao criar conta. Tente novamente."
             } catch {
                 isLoading = false
                 errorMessage = "Erro ao criar conta. Tente novamente."
@@ -181,5 +184,5 @@ struct SignUpView: View {
         onSignUpSuccess: {},
         onSignIn: {}
     )
-    .environmentObject(MockAuthService())
+    .environmentObject(MockAuthService() as AuthService)
 }

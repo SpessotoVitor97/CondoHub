@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct FaceIDSetupView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @State private var isEnabling: Bool = false
     @State private var showError: Bool = false
     

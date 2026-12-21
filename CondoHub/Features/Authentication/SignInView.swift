@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct SignInView: View {
-    @EnvironmentObject var authService: MockAuthService
+    @EnvironmentObject var authService: AuthService
     @State private var email: String = ""
     @State private var password: String = ""
     @State private var isLoading: Bool = false
@@ -115,6 +115,13 @@ struct SignInView: View {
                 _ = try await authService.signIn(email: email, password: password)
                 isLoading = false
                 onSignInSuccess()
+            } catch let apiError as APIError {
+                isLoading = false
+                if case .unauthorized = apiError {
+                    errorMessage = "Credenciais inválidas. Tente novamente."
+                } else {
+                    errorMessage = apiError.errorDescription ?? "Credenciais inválidas. Tente novamente."
+                }
             } catch {
                 isLoading = false
                 errorMessage = "Credenciais inválidas. Tente novamente."
@@ -128,5 +135,5 @@ struct SignInView: View {
         onSignInSuccess: {},
         onSignUp: {}
     )
-    .environmentObject(MockAuthService())
+    .environmentObject(MockAuthService() as AuthService)
 }
