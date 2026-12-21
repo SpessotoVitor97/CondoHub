@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -35,6 +39,7 @@ jobs:
             -scheme CondoHub \
             -destination "platform=iOS Simulator,id=$simulator" \
             -parallel-testing-enabled NO \
+            -only-testing:CondoHubTests \
             -resultBundlePath "$RUNNER_TEMP/results/CondoHub.xcresult"
 
       - name: Upload test results
