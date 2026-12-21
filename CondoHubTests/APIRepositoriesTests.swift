@@ -580,6 +580,49 @@ struct APIRepositoriesTests {
         #expect(created.startDate == start)
     }
 
+    @Test func reservationCreationUsesTheTimeZoneDisplayedByTheForm() async throws {
+        let formZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let changedDeviceZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let selectedDay = try APIDateCodec.parseDateOnly("2034-04-19", timeZone: formZone)
+        let now = try APIDateCodec.parseDateTime("2034-04-18T17:00:00Z")
+        let (client, id) = makeClient { request in
+            if request.httpMethod == "GET" {
+                let url = try #require(request.url)
+                #expect(url.path == "/api/v1/reservations/availability")
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                #expect(query?.first { $0.name == "date" }?.value == "2034-04-19")
+                return try self.jsonResponse(request, object: [])
+            }
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/api/v1/reservations")
+            let data = try #require(MockURLProtocol.bodyData(from: request))
+            let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            #expect(body["date"] as? String == "2034-04-19")
+            return try self.jsonResponse(request, status: 201, object: [
+                "id": Self.recordID.uuidString.lowercased(),
+                "area": "party_room",
+                "date": "2034-04-19",
+                "startTime": "11:00",
+                "endTime": "13:00",
+                "status": "confirmed",
+                "reservationCode": "RES-004",
+                "fee": 150
+            ])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIReservationRepository(apiClient: client, now: { now }, resolveTimeZone: {
+            Issue.record("Saving a form selection must not resolve a new time zone")
+            return changedDeviceZone
+        })
+        let selection = Reservation(area: .partyRoom, date: selectedDay, startTime: "11:00", endTime: "13:00")
+        selection.facilityTimeZone = formZone
+
+        let created = try await repo.createReservation(selection)
+        #expect(created.date == selectedDay)
+        #expect(created.facilityTimeZone == formZone)
+    }
+
     @Test(arguments: [403, 404, 200])
     func facilityTimeZoneFallsBackWhenSettingsCannotSupplyAZone(status: Int) async throws {
         let (client, id) = makeClient { request in

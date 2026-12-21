@@ -589,7 +589,7 @@ struct AddReservationView: View {
     }
 
     private func saveReservation() {
-        guard canSave else { return }
+        guard canSave, let facilityTimeZone else { return }
         isSaving = true
         saveError = nil
 
@@ -602,6 +602,7 @@ struct AddReservationView: View {
             reservationCode: "",
             fee: area.fee
         )
+        reservation.facilityTimeZone = facilityTimeZone
 
         Task { @MainActor in
             if let addedReservation = await onSave(reservation) {

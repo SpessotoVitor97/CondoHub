@@ -435,7 +435,10 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func getReservations() async throws -> [Reservation] {
-        let timeZone = await facilityTimeZone()
+        try await getReservations(timeZone: await facilityTimeZone())
+    }
+
+    private func getReservations(timeZone: TimeZone) async throws -> [Reservation] {
         let dtos: [APIReservationDTO] = try await apiClient.getAllPages("reservations")
         return try dtos.map { try $0.toModel(timeZone: timeZone) }
             .sorted { $0.date > $1.date }
@@ -449,11 +452,17 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
 
     func createReservation(_ reservation: Reservation) async throws -> Reservation {
         let apartmentId = try resolveStaffApartmentId(role: roleProvider(), apartmentId: apartmentIdProvider())
+        let timeZone = if let formTimeZone = reservation.facilityTimeZone {
+            formTimeZone
+        } else {
+            await facilityTimeZone()
+        }
         guard try await checkAvailability(
             area: reservation.area,
             date: reservation.date,
             startTime: reservation.startTime,
-            endTime: reservation.endTime
+            endTime: reservation.endTime,
+            timeZone: timeZone
         ) else {
             throw APIError.conflict("O horário selecionado não está disponível.")
         }
@@ -461,14 +470,14 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
         let payload = APICreateReservationRequest(
             apartmentId: apartmentId,
             area: reservation.area,
-            date: APIDateCodec.formatDateOnly(reservation.date, timeZone: await facilityTimeZone()),
+            date: APIDateCodec.formatDateOnly(reservation.date, timeZone: timeZone),
             startTime: reservation.startTime,
             endTime: reservation.endTime,
             numberOfPeople: 1,
             notes: nil
         )
         let dto: APIReservationDTO = try await apiClient.post("reservations", body: payload)
-        return try dto.toModel(timeZone: await facilityTimeZone())
+        return try dto.toModel(timeZone: timeZone)
     }
 
     func cancelReservation(id: UUID) async throws {
@@ -484,7 +493,10 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
-        let timeZone = await facilityTimeZone()
+        try await getBookedSlots(area: area, date: date, timeZone: await facilityTimeZone())
+    }
+
+    private func getBookedSlots(area: ReservationArea, date: Date, timeZone: TimeZone) async throws -> [ReservationBookedSlot] {
         let query = [
             URLQueryItem(name: "area", value: area.rawValue),
             URLQueryItem(name: "date", value: APIDateCodec.formatDateOnly(date, timeZone: timeZone))
@@ -511,7 +523,7 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     private func fallbackBookedSlotsFromReservations(
         area: ReservationArea, date: Date, timeZone: TimeZone
     ) async throws -> [ReservationBookedSlot] {
-        let reservations = try await getReservations()
+        let reservations = try await getReservations(timeZone: timeZone)
         let calendar = ReservationSchedule.calendar(in: timeZone)
         return reservations
             .filter { reservation in
@@ -524,7 +536,15 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
     }
 
     func checkAvailability(area: ReservationArea, date: Date, startTime: String, endTime: String) async throws -> Bool {
-        let calendar = ReservationSchedule.calendar(in: await facilityTimeZone())
+        try await checkAvailability(
+            area: area, date: date, startTime: startTime, endTime: endTime, timeZone: await facilityTimeZone()
+        )
+    }
+
+    private func checkAvailability(
+        area: ReservationArea, date: Date, startTime: String, endTime: String, timeZone: TimeZone
+    ) async throws -> Bool {
+        let calendar = ReservationSchedule.calendar(in: timeZone)
         guard isValidTimeRange(startTime: startTime, endTime: endTime),
               isWithinOpeningHours(area: area, startTime: startTime, endTime: endTime),
               let start = ReservationSchedule.date(on: date, time: startTime, calendar: calendar),
@@ -532,7 +552,7 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
             return false
         }
 
-        let bookedSlots = try await getBookedSlots(area: area, date: date)
+        let bookedSlots = try await getBookedSlots(area: area, date: date, timeZone: timeZone)
         let conflicting = bookedSlots.filter { slot in
             isTimeOverlapping(start1: startTime, end1: endTime, start2: slot.startTime, end2: slot.endTime)
         }
