@@ -437,6 +437,42 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
         return ReservationSchedule.upcoming(reservations, asOf: now())
     }
 
+    func getBookedSlots(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
+        let query = [
+            URLQueryItem(name: "area", value: area.rawValue),
+            URLQueryItem(name: "date", value: APIDateCodec.formatDateOnly(date))
+        ]
+        do {
+            let response: APIReservationAvailabilityResponse = try await apiClient.get(
+                "reservations/availability",
+                queryItems: query
+            )
+            return response.slots
+                .map { $0.toModel() }
+                .sorted { $0.startTime < $1.startTime }
+        } catch let apiError as APIError {
+            if case .notFound = apiError {
+                return try await fallbackBookedSlotsFromReservations(area: area, date: date)
+            }
+            if case .serverError(let code, _) = apiError, code == 405 || code == 501 {
+                return try await fallbackBookedSlotsFromReservations(area: area, date: date)
+            }
+            throw apiError
+        }
+    }
+
+    private func fallbackBookedSlotsFromReservations(area: ReservationArea, date: Date) async throws -> [ReservationBookedSlot] {
+        let reservations = try await getReservations()
+        return reservations
+            .filter { reservation in
+                reservation.area == area &&
+                Calendar.current.isDate(reservation.date, inSameDayAs: date) &&
+                (reservation.status == .confirmed || reservation.status == .pending)
+            }
+            .map { ReservationBookedSlot(startTime: $0.startTime, endTime: $0.endTime) }
+            .sorted { $0.startTime < $1.startTime }
+    }
+
     func checkAvailability(area: ReservationArea, date: Date, startTime: String, endTime: String) async throws -> Bool {
         guard isValidTimeRange(startTime: startTime, endTime: endTime),
               isWithinOpeningHours(area: area, startTime: startTime, endTime: endTime),
@@ -445,12 +481,9 @@ final class APIReservationRepository: ReservationRepositoryProtocol {
             return false
         }
 
-        let reservations = try await getReservations()
-        let conflicting = reservations.filter { reservation in
-            reservation.area == area &&
-            Calendar.current.isDate(reservation.date, inSameDayAs: date) &&
-            (reservation.status == .confirmed || reservation.status == .pending) &&
-            isTimeOverlapping(start1: startTime, end1: endTime, start2: reservation.startTime, end2: reservation.endTime)
+        let bookedSlots = try await getBookedSlots(area: area, date: date)
+        let conflicting = bookedSlots.filter { slot in
+            isTimeOverlapping(start1: startTime, end1: endTime, start2: slot.startTime, end2: slot.endTime)
         }
         return conflicting.isEmpty
     }

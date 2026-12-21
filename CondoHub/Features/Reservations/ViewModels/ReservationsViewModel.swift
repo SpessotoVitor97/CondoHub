@@ -65,6 +65,14 @@ class ReservationsViewModel: ReservationsViewModelProtocol {
         return reservationsUseCase.isTimeSlotAvailable(for: area, date: date, time: time)
     }
 
+    func getBookedSlots(for area: ReservationArea, date: Date) async -> [ReservationBookedSlot] {
+        do {
+            return try await reservationRepository.getBookedSlots(area: area, date: date)
+        } catch {
+            return []
+        }
+    }
+
     func checkAvailability(
         for area: ReservationArea,
         date: Date,

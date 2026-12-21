@@ -141,6 +141,9 @@ struct ReservationsView: View {
                     slotsForArea: { area, date in
                         viewModel.getAvailableTimeSlots(for: area, date: date)
                     },
+                    bookedSlotsForArea: { area, date in
+                        await viewModel.getBookedSlots(for: area, date: date)
+                    },
                     checkAvailability: { area, date, startTime, endTime in
                         await viewModel.checkAvailability(
                             for: area,
@@ -336,10 +339,12 @@ struct AddReservationView: View {
     @State private var isSaving = false
     @State private var isCheckingAvailability = false
     @State private var isAvailable: Bool?
+    @State private var bookedSlots: [ReservationBookedSlot] = []
     @State private var saveError: String?
     @State private var savedReservation: Reservation?
 
     let slotsForArea: (ReservationArea, Date) -> [String]
+    var bookedSlotsForArea: (ReservationArea, Date) async -> [ReservationBookedSlot] = { _, _ in [] }
     let checkAvailability: (ReservationArea, Date, String, String) async -> Bool
     let onSave: (Reservation) async -> Reservation?
 
@@ -429,6 +434,22 @@ struct AddReservationView: View {
                     Label("Horário indisponível", systemImage: "xmark.circle.fill")
                         .foregroundColor(.brandRed)
                         .accessibilityIdentifier("reservation.availability")
+                }
+
+                if !bookedSlots.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Horários ocupados nesta data")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.secondaryText)
+                        ForEach(bookedSlots, id: \.self) { slot in
+                            Label("\(slot.startTime) – \(slot.endTime) · Ocupado", systemImage: "clock.badge.xmark")
+                                .font(.caption)
+                                .foregroundColor(.secondaryText)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .accessibilityIdentifier("reservation.bookedSlots")
                 }
 
                 Text("Taxa: \(Formatter.shared.formatCurrency(area.fee))")
@@ -524,6 +545,7 @@ struct AddReservationView: View {
     }
 
     private func refreshAvailability() async {
+        bookedSlots = await bookedSlotsForArea(area, date)
         guard startTime < endTime, !startTimeOptions.isEmpty else {
             isAvailable = false
             return

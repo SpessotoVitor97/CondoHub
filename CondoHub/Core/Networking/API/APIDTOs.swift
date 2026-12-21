@@ -297,6 +297,39 @@ struct APIReservationDTO: Decodable {
     }
 }
 
+struct APIReservationBookedSlotDTO: Decodable {
+    let startTime: String
+    let endTime: String
+
+    func toModel() -> ReservationBookedSlot {
+        ReservationBookedSlot(startTime: startTime, endTime: endTime)
+    }
+}
+
+struct APIReservationAvailabilityResponse: Decodable {
+    let slots: [APIReservationBookedSlotDTO]
+
+    private enum CodingKeys: String, CodingKey {
+        case bookedSlots
+        case slots
+    }
+
+    init(from decoder: Decoder) throws {
+        if let singleArray = try? decoder.singleValueContainer().decode([APIReservationBookedSlotDTO].self) {
+            self.slots = singleArray
+            return
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let booked = try container.decodeIfPresent([APIReservationBookedSlotDTO].self, forKey: .bookedSlots) {
+            self.slots = booked
+        } else if let slots = try container.decodeIfPresent([APIReservationBookedSlotDTO].self, forKey: .slots) {
+            self.slots = slots
+        } else {
+            self.slots = []
+        }
+    }
+}
+
 struct APICreateReservationRequest: Encodable {
     let area: ReservationArea
     let date: String
