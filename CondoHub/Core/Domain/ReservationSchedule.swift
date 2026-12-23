@@ -13,9 +13,15 @@ enum ReservationSchedule {
         return hour * 60 + minute
     }
 
-    static func date(on day: Date, time: String) -> Date? {
+    static func calendar(in timeZone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
+    static func date(on day: Date, time: String, calendar: Calendar = .current) -> Date? {
         guard let minutes = minutesSinceMidnight(time) else { return nil }
-        return Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
+        return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
     }
 
     static func upcoming(_ reservations: [Reservation], asOf now: Date) -> [Reservation] {
@@ -30,12 +36,16 @@ enum ReservationSchedule {
 }
 
 extension Reservation {
+    private var facilityCalendar: Calendar {
+        facilityTimeZone.map(ReservationSchedule.calendar(in:)) ?? .current
+    }
+
     var startDate: Date {
-        ReservationSchedule.date(on: date, time: startTime) ?? date
+        ReservationSchedule.date(on: date, time: startTime, calendar: facilityCalendar) ?? date
     }
 
     var endDate: Date {
-        ReservationSchedule.date(on: date, time: endTime) ?? date
+        ReservationSchedule.date(on: date, time: endTime, calendar: facilityCalendar) ?? date
     }
 
     func isUpcoming(asOf now: Date) -> Bool {

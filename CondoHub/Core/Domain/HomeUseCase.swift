@@ -85,7 +85,8 @@ class HomeUseCase: HomeUseCaseProtocol {
                 subtitle: "Reserva",
                 date: reservation.startDate,
                 icon: "calendar",
-                color: .brandGreen
+                color: .brandGreen,
+                timeZone: reservation.facilityTimeZone
             ))
         }
         

@@ -13,13 +13,17 @@ enum APIDateCodec {
         return formatter.string(from: date)
     }
 
-    static func formatDateOnly(_ date: Date) -> String {
+    static func formatDateOnly(_ date: Date, timeZone: TimeZone = .current) -> String {
+        dateOnlyFormatter(timeZone: timeZone).string(from: date)
+    }
+
+    private static func dateOnlyFormatter(timeZone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
+        formatter.timeZone = timeZone
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        return formatter
     }
 
     static func parseDateTime(_ value: String) throws -> Date {
@@ -30,7 +34,11 @@ enum APIDateCodec {
         try DemoDateParser.parseOptional(value)
     }
 
-    static func parseDateOnly(_ value: String) throws -> Date {
-        try DemoDateParser.parseRequired(value)
+    static func parseDateOnly(_ value: String, timeZone: TimeZone) throws -> Date {
+        let formatter = dateOnlyFormatter(timeZone: timeZone)
+        guard let date = formatter.date(from: value), formatter.string(from: date) == value else {
+            throw DemoDateParsingError.invalidDate(value)
+        }
+        return date
     }
 }

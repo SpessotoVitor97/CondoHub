@@ -499,7 +499,7 @@ struct UpcomingCard: View {
                 
                 Spacer()
                 
-                Text(Formatter.shared.formatRelativeDate(item.date))
+                Text(Formatter.shared.formatRelativeDate(item.date, timeZone: item.timeZone))
                     .font(.caption)
                     .foregroundColor(.secondaryText)
             }

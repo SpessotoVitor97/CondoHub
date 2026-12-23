@@ -202,6 +202,7 @@ final class URLSessionAPIClient: APIClientProtocol {
         }
         if !queryItems.isEmpty {
             components.queryItems = queryItems
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         }
         guard let url = components.url else {
             throw APIError.invalidURL

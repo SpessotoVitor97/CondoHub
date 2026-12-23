@@ -36,6 +36,46 @@ struct APIRepositoriesTests {
         return (response, data)
     }
 
+    @Test func staffApartmentSearchDebouncesEvenSingleCharacterQueriesButNotBlankInput() async throws {
+        var delays: [Duration] = []
+        let blank = try await StaffApartmentSearch.query(for: " \n") { delays.append($0) }
+        #expect(blank.isEmpty)
+        #expect(delays.isEmpty)
+
+        let query = try await StaffApartmentSearch.query(for: "  M ") { delays.append($0) }
+        #expect(query == "M")
+        #expect(delays == [.milliseconds(250)])
+    }
+
+    @Test(arguments: ["   ", "  M  ", "  Júlia + Silva  "])
+    func apartmentSearchUsesServerMatchesAndOmitsBlankQuery(input: String) async throws {
+        let expectedQuery = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let (client, id) = makeClient { request in
+            let url = try #require(request.url)
+            #expect(request.httpMethod == "GET")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-jwt")
+            #expect(url.path == "/api/v1/apartments/search")
+            let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            let items = try #require(components.queryItems)
+            #expect(items.first { $0.name == "q" }?.value == (expectedQuery.isEmpty ? nil : expectedQuery))
+            #expect(items.contains(URLQueryItem(name: "limit", value: "100")))
+            #expect(items.contains(URLQueryItem(name: "offset", value: "0")))
+            #expect(!(components.percentEncodedQuery ?? "").contains("+"))
+            return try self.jsonResponse(request, object: [[
+                "id": Self.apartmentID.uuidString.lowercased(),
+                "number": "304",
+                "building": "Torre A",
+                "floor": 3,
+                "parkingSpaces": []
+            ]])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repository = APIApartmentRepository(apiClient: client)
+        let results = try await repository.searchApartments(query: input)
+        #expect(results.map(\.number) == ["304"])
+    }
+
     @Test func apartmentRepositoryDecodesNestedChildren() async throws {
         let (client, id) = makeClient { request in
             if request.url?.path == "/api/v1/users/me" {
@@ -340,6 +380,8 @@ struct APIRepositoriesTests {
                 let body = MockURLProtocol.bodyData(from: request)
                     .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
                 #expect(body["apartmentId"] == nil)
+                #expect(body["authorName"] == nil)
+                #expect(body["authorApartment"] == nil)
                 return try self.jsonResponse(request, status: 201, object: [
                     "id": Self.recordID.uuidString.lowercased(),
                     "title": "Vendo bicicleta",
@@ -362,6 +404,9 @@ struct APIRepositoriesTests {
                     "createdAt": "2026-12-21T10:00:00.000Z",
                     "isReported": true
                 ])
+            }
+            if path.hasPrefix("/api/v1/apartments") {
+                Issue.record("Resident community posting must not request an apartment")
             }
             return try self.jsonResponse(request, status: 404, object: ["error": "Not found"])
         }
@@ -400,7 +445,11 @@ struct APIRepositoriesTests {
         #expect(try await notificationRepo.getUnreadCount() == 1)
         try await notificationRepo.markAllAsRead()
 
-        let communityRepo = APICommunityRepository(apiClient: client)
+        let communityRepo = APICommunityRepository(
+            apiClient: client,
+            apartmentIdProvider: { Self.apartmentID },
+            roleProvider: { .resident }
+        )
         let post = try await communityRepo.createPost(CommunityPost(
             title: "Vendo bicicleta",
             body: "Pouco usada",
@@ -409,6 +458,7 @@ struct APIRepositoriesTests {
             authorApartment: "304"
         ))
         #expect(post.category == .forSale)
+        #expect(post.authorApartment == "304")
         try await communityRepo.reportPost(id: Self.recordID)
     }
 
@@ -477,6 +527,136 @@ struct APIRepositoriesTests {
         await #expect(throws: APIError.self) {
             _ = try await repo.markAsPickedUp(id: Self.recordID)
         }
+    }
+
+    @Test func reservationsUseCondoTimeZoneAcrossUTCMidnight() async throws {
+        let now = try APIDateCodec.parseDateTime("2034-04-18T20:00:00Z")
+        let start = try APIDateCodec.parseDateTime("2034-04-18T21:00:00Z")
+        let row: [String: Any] = [
+            "id": Self.recordID.uuidString.lowercased(),
+            "area": "party_room",
+            "date": "2034-04-19",
+            "startTime": "11:00",
+            "endTime": "13:00",
+            "status": "confirmed",
+            "reservationCode": "RES-003",
+            "fee": 150
+        ]
+        let (client, id) = makeClient { request in
+            switch request.url?.path {
+            case "/api/v1/condo/settings":
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-jwt")
+                return try self.jsonResponse(request, object: ["timeZone": "Pacific/Kiritimati"])
+            case "/api/v1/reservations/availability":
+                let url = try #require(request.url)
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                #expect(query?.first { $0.name == "date" }?.value == "2034-04-19")
+                return try self.jsonResponse(request, object: [])
+            case "/api/v1/reservations" where request.httpMethod == "POST":
+                let data = try #require(MockURLProtocol.bodyData(from: request))
+                let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                #expect(body["date"] as? String == "2034-04-19")
+                return try self.jsonResponse(request, status: 201, object: row)
+            default:
+                #expect(request.url?.path == "/api/v1/reservations")
+                return try self.jsonResponse(request, object: [row])
+            }
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let settings = FacilityTimeZone(apiClient: client, tokenProvider: { "test-jwt" })
+        let repo = APIReservationRepository(apiClient: client, now: { now }, resolveTimeZone: settings.resolve)
+        let upcoming = try await repo.getUpcomingReservations()
+        let reservation = try #require(upcoming.first)
+        #expect(reservation.facilityTimeZone?.identifier == "Pacific/Kiritimati")
+        #expect(reservation.startDate == start)
+        let dashboard = HomeUseCase().getUpcomingItems(from: [], reservations: upcoming, maintenanceRequests: [])
+        #expect(dashboard.first?.timeZone == reservation.facilityTimeZone)
+        #expect(dashboard.first?.date == start)
+        #expect(try await repo.checkAvailability(area: .partyRoom, date: start, startTime: "09:00", endTime: "10:00") == false)
+        let created = try await repo.createReservation(Reservation(
+            area: .partyRoom, date: start, startTime: "11:00", endTime: "13:00"
+        ))
+        #expect(created.startDate == start)
+    }
+
+    @Test func reservationCreationUsesTheTimeZoneDisplayedByTheForm() async throws {
+        let formZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let changedDeviceZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let selectedDay = try APIDateCodec.parseDateOnly("2034-04-19", timeZone: formZone)
+        let now = try APIDateCodec.parseDateTime("2034-04-18T17:00:00Z")
+        let (client, id) = makeClient { request in
+            if request.httpMethod == "GET" {
+                let url = try #require(request.url)
+                #expect(url.path == "/api/v1/reservations/availability")
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                #expect(query?.first { $0.name == "date" }?.value == "2034-04-19")
+                return try self.jsonResponse(request, object: [])
+            }
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/api/v1/reservations")
+            let data = try #require(MockURLProtocol.bodyData(from: request))
+            let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            #expect(body["date"] as? String == "2034-04-19")
+            return try self.jsonResponse(request, status: 201, object: [
+                "id": Self.recordID.uuidString.lowercased(),
+                "area": "party_room",
+                "date": "2034-04-19",
+                "startTime": "11:00",
+                "endTime": "13:00",
+                "status": "confirmed",
+                "reservationCode": "RES-004",
+                "fee": 150
+            ])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let repo = APIReservationRepository(apiClient: client, now: { now }, resolveTimeZone: {
+            Issue.record("Saving a form selection must not resolve a new time zone")
+            return changedDeviceZone
+        })
+        let selection = Reservation(area: .partyRoom, date: selectedDay, startTime: "11:00", endTime: "13:00")
+        selection.facilityTimeZone = formZone
+
+        let created = try await repo.createReservation(selection)
+        #expect(created.date == selectedDay)
+        #expect(created.facilityTimeZone == formZone)
+    }
+
+    @Test(arguments: [403, 404, 200])
+    func facilityTimeZoneFallsBackWhenSettingsCannotSupplyAZone(status: Int) async throws {
+        let (client, id) = makeClient { request in
+            #expect(request.url?.path == "/api/v1/condo/settings")
+            return try self.jsonResponse(request, status: status, object: ["timeZone": "invalid-zone"])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let settings = FacilityTimeZone(apiClient: client, tokenProvider: { "test-jwt" })
+        #expect(await settings.resolve() == .current)
+    }
+
+    @Test func facilityTimeZoneRetriesFailedLookupAndCachesSuccess() async throws {
+        let lock = NSLock()
+        var requestCount = 0
+        let (client, id) = makeClient { request in
+            #expect(request.url?.path == "/api/v1/condo/settings")
+            let attempt = lock.withLock {
+                requestCount += 1
+                return requestCount
+            }
+            if attempt == 1 {
+                throw URLError(.notConnectedToInternet)
+            }
+            return try self.jsonResponse(request, object: ["timeZone": "Pacific/Kiritimati"])
+        }
+        defer { MockURLProtocol.unregister(id: id) }
+
+        let settings = FacilityTimeZone(apiClient: client, tokenProvider: { "test-jwt" })
+        let facilityZone = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
+        #expect(await settings.resolve() == .current)
+        #expect(await settings.resolve() == facilityZone)
+        #expect(await settings.resolve() == facilityZone)
+        #expect(lock.withLock { requestCount } == 2)
     }
 
     @Test func reservationAvailabilityUsesAnonymizedCrossApartmentSlots() async throws {
